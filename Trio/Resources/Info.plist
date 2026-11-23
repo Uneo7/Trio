@@ -40,6 +40,19 @@
 				<string>$(APP_URL_SCHEME)</string>
 			</array>
 		</dict>
+		<dict>
+			<!-- Pendora's own scheme, not ours: declared as a Viewer so the
+			     system hands a `pendora://session` key transfer to Trio.
+			     Without this the link never arrives. -->
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLName</key>
+			<string>$(PRODUCT_BUNDLE_IDENTIFIER).pendora</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>pendora</string>
+			</array>
+		</dict>
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
@@ -134,6 +147,30 @@
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+	</array>
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<!-- A pump pairing produced elsewhere. Opaque bytes: it conforms
+			     to public.data and nothing else, so no other app previews,
+			     indexes or quick-looks a file that carries a session key.
+			     Kept in step with PumpHostKit's SessionFileType. -->
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Pump Pairing</string>
+			<key>UTTypeIdentifier</key>
+			<string>org.nightscout.trio.pump-session</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>trio-session</string>
+				</array>
+			</dict>
+		</dict>
 	</array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>

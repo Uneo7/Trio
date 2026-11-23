@@ -12,6 +12,7 @@ import OmnipodKit
 import ShareClient
 import SwiftDate
 import Swinject
+import TrioPumpAdapter
 import UserNotifications
 
 protocol DeviceDataManager {
@@ -79,6 +80,19 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
                 // Queue before delegate, so no delegate call lands on the default main queue
                 pumpManager.delegateQueue = processQueue
                 pumpManager.pumpManagerDelegate = self
+
+                // The sans-IO drivers run a host loop that does not start on
+                // its own, and it must not start before the delegate and the
+                // queue are set — that is where its events go. Until it runs,
+                // the pump reports `.loading` and never settles.
+                //
+                // The setup seam is handed over *before* `start()`: the first
+                // screen reads `driverInfo` off it, and an unconfigured seam
+                // answers nil and says this build cannot talk to this pump.
+                if let trioPump = pumpManager as? TrioPumpManager {
+                    configureSetupEnvironment(of: trioPump)
+                    trioPump.start()
+                }
 
                 // Re-apply the latest CGM-aligned heartbeat request to a freshly set pump
                 if let heartbeatRequest = lastPumpHeartbeatRequest {
@@ -227,6 +241,12 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
         self.resolver = resolver
         injectServices(resolver)
         removeLegacyReservoirFile()
+        // Before `setupPumpManager()`: restoring a manager builds it, and a
+        // manager consults this factory as it is built. It is also the only
+        // way the manager driving *setup* gets an environment — Trio never
+        // sees that one until onboarding reports it, which onboarding cannot
+        // do without it.
+        registerPumpSetupEnvironmentFactory()
         setupPumpManager()
         UIDevice.current.isBatteryMonitoringEnabled = true
 
@@ -244,6 +264,33 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
 
     private func removeLegacyReservoirFile() { // FIXME: this can be removed in later releases
         storage.remove(Self.legacyReservoirFile)
+    }
+
+    /// Every link path must share one burn list, or a link spent on one still
+    /// looks fresh on another.
+    private func registerPumpSetupEnvironmentFactory() {
+        guard let intake = resolver?.resolve(PumpSessionIntake.self) else { return }
+        let oneShotLinks = intake.oneShotLinks
+        TrioPumpManager.registerSetupEnvironmentFactory { namespace in
+            TrioPumpSetupEnvironmentFactory.live(
+                namespace: namespace,
+                oneShotLinks: oneShotLinks,
+                // A link that opened the app is held by the intake until a
+                // setup flow exists to spend it; this is how that flow gets
+                // it. Claiming is destructive, so it reaches one flow once.
+                waitingLinks: { intake.claimWaitingLink() }
+            )
+        }
+    }
+
+    private func configureSetupEnvironment(of pump: TrioPumpManager) {
+        guard let intake = resolver?.resolve(PumpSessionIntake.self) else { return }
+        guard let environment = TrioPumpSetupEnvironmentFactory.live(
+            namespace: pump.storageNamespace,
+            oneShotLinks: intake.oneShotLinks,
+            waitingLinks: { [weak intake] in intake?.claimWaitingLink() }
+        ) else { return }
+        pump.setupEnvironment = environment
     }
 
     func setupPumpManager() {

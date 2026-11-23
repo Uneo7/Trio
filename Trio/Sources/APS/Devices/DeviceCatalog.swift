@@ -24,6 +24,11 @@ import ObjectiveC
 import OmnipodKit
 import SyaiKit
 import SyaiKitUI
+import TrioPumpAdapter
+// Same reason as the *UI imports above: `TrioPumpAdapterUI` is where `TrioPumpManager`'s `PumpManagerUI`
+// conformance lives. It is a target of its own because `LoopKitUI` cannot build for macOS, which would cost
+// the adapter its ability to be tested with plain `swift test`.
+import TrioPumpAdapterUI
 import UIKit
 
 /// Single source of truth for every CGM and pump Trio can pair with.
@@ -48,6 +53,7 @@ enum DeviceManufacturer: CaseIterable {
     case senseonics
     case sooil
     case syai
+    case ypsomed
     case otherSources
     case simulator
 
@@ -63,6 +69,7 @@ enum DeviceManufacturer: CaseIterable {
         case .senseonics: return "Senseonics"
         case .sooil: return "SOOIL"
         case .syai: return "Syai"
+        case .ypsomed: return "Ypsomed"
         case .otherSources: return String(localized: "Other Sources", comment: "Device picker section for data relays")
         case .simulator: return String(localized: "Simulator", comment: "Device picker section for simulated devices")
         }
@@ -456,6 +463,18 @@ extension DeviceCatalog {
             basalCapability: BasalRateCapability(supportedRates: DanaKitPumpManager.onboardingSupportedBasalRates),
             reportsRewindEvents: true
         ),
+        // Whether this pump can deliver is decided by the bindings' `delivery` feature at build time, not here.
+        // The adapter reads the driver's own command list and refuses a delivery command it does not carry with
+        // `TrioPumpAdapterError.notBuilt(_:)`. The sub-line below is read from that same list, so a build that
+        // cannot bolus never tells a user it can — and a build that can never tells them it cannot.
+        PumpCatalogEntry(
+            TrioPumpManager.self,
+            manufacturer: .ypsomed,
+            name: "YpsoPump",
+            supportedModels: [ypsoPumpSubtitle],
+            basalCapability: BasalRateCapability(supportedRates: TrioPumpManager.onboardingSupportedBasalRates),
+            reportsRewindEvents: true
+        ),
         PumpCatalogEntry(
             MockPumpManager.self,
             id: "MockPumpManager",
@@ -472,6 +491,20 @@ extension DeviceCatalog {
 
 extension DeviceCatalog {
     static let cgmManagerEntries: [CGMCatalogEntry] = cgms.filter { $0.managerType != nil }
+
+    /// What the YpsoPump entry says it can do, taken from what was actually
+    /// compiled in rather than from a constant that can drift away from it.
+    private static var ypsoPumpSubtitle: String {
+        TrioPumpManager.deliveryIsBuiltIn
+            ? String(
+                localized: "Insulin delivery",
+                comment: "Device picker sub-line for a YpsoPump build that can deliver insulin"
+            )
+            : String(
+                localized: "Status and history only",
+                comment: "Device picker sub-line for a YpsoPump build that cannot deliver insulin"
+            )
+    }
 
     static let pumpManagersByIdentifier: [String: PumpManagerUI.Type] = pumps.reduce(into: [:]) { result, entry in
         result[entry.id] = entry.manager

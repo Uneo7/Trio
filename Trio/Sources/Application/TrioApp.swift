@@ -548,6 +548,38 @@ extension Notification.Name {
     }
 
     private func handleURL(_ url: URL) {
+        // A pairing or a pump key arriving from outside the app — a
+        // `trio://pump-session` or a `pendora://session` link — is recognised
+        // by the app's one intake, which holds it in memory, never renders it
+        // and shares a single `OneShotLinks` with the pump driver's own setup
+        // environment (see `TrioPumpSetupEnvironmentFactory`). Whichever path
+        // finally spends the link burns it there, once.
+        //
+        // The screens that spend it are the driver's now, inside the setup
+        // flow `setupViewController` presents — Trio no longer has an import
+        // screen of its own. That flow registers `.onOpenURL` itself, so when
+        // it is on screen it takes the link directly; the two handlers are
+        // independent registrations, and whichever spends it first burns it,
+        // which makes the other a refusal rather than a second import.
+        //
+        // So this only has to get the user to the pump screen when the flow is
+        // not already up. Re-sending the modal while it *is* up would tear down
+        // and re-present the very flow about to receive the URL.
+        //
+        // The pump screen then opens that driver's flow itself — see
+        // `PumpConfig.StateModel.openYpsoFlowForWaitingLink()` — rather than
+        // the device picker, and the flow claims the held link from the intake
+        // as it appears. A link that arrived before any of those screens
+        // existed therefore lands on the step that spends it instead of on an
+        // offer to add a pump the user already has.
+        if let intake = resolver.resolve(PumpSessionIntake.self), intake.offer(url) {
+            let router = resolver.resolve(Router.self)
+            if router?.mainModalScreen.value != .pumpConfigDirect {
+                router?.mainModalScreen.send(.pumpConfigDirect)
+            }
+            return
+        }
+
         let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
 
         switch components?.host {

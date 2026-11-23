@@ -41,5 +41,9 @@ final class ServiceAssembly: Assembly {
         container.register(TelemetryAttestor.self) { r in TelemetryAttestor(resolver: r) }
             .inObjectScope(.container)
         container.register(LogExport.self) { r in LogExport(resolver: r) }
+        // One instance for the life of the app: the one-shot record of which
+        // pairing links have been seen lives inside it.
+        container.register(PumpSessionIntake.self) { r in BasePumpSessionIntake(resolver: r) }
+            .inObjectScope(.container)
     }
 }
