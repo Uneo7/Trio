@@ -618,7 +618,8 @@ public struct ServerKeyImport: Sendable {
             serial: serial,
             slot: slot,
             fingerprint: storedPublic.prefix(4).map { String(format: "%02x", $0) }.joined(),
-            protection: crypto.keyProtection
+            protection: crypto.keyProtection,
+            address: address
         )
     }
 
@@ -645,7 +646,17 @@ public struct ServerKeyImport: Sendable {
         // vault too: this is not the place to be clever about which of the
         // producer's two shapes arrived.
         let vault = (root["vault"] as? [String: Any]) ?? root
-        let sessions = (vault["sessions"] as? [String: Any]) ?? [:]
+        // Two shapes in the wild: a record keyed by serial, and `SecureExport`'s
+        // array of sessions, where the serial is inside each one.
+        var sessions: [String: Any] = (vault["sessions"] as? [String: Any]) ?? [:]
+        if sessions.isEmpty, let list = vault["sessions"] as? [[String: Any]] {
+            for session in list {
+                guard let serial = (session["pump"] as? [String: Any])?["serial"] as? String
+                    ?? session["pump_serial"] as? String
+                else { continue }
+                sessions[serial] = session
+            }
+        }
         let vaultKey = vault["serverKey"] as? [String: Any]
 
         // Sorted: a bundle must resolve the same way every time.

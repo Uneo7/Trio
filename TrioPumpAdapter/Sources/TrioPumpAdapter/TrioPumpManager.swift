@@ -42,6 +42,38 @@ public final class TrioPumpManager: PumpManager, @unchecked Sendable {
     /// Stable across releases: `DeviceCatalog` keys persisted pump state on it.
     public static var pluginIdentifier: String { "OpenSourceAidPump" }
 
+    /// The `os_log` subsystem the host transcript goes to. Trio's log export
+    /// collects it under this pump's plugin identifier.
+    public static let logSubsystem = "org.opensourceaid.pumphost"
+
+    /// Where the transcript lands on disk, beside the app's own logs. Pairing
+    /// runs before any delegate exists, so a file is the only sink that is
+    /// there for every flow.
+    public static let transcriptURL: URL = FileManager.default
+        .urls(for: .documentDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("logs/pumphost.log")
+
+    /// Everywhere the transcript goes: the system log, a file beside the app's
+    /// own logs, and — once there is a delegate — LoopKit's device log.
+    static let hostLog: @Sendable (String) -> Void = { [
+        osLog = TranscriptLog.sink(subsystem: logSubsystem),
+        file = TranscriptLog.fileSink(at: transcriptURL)
+    ] line in
+        osLog(line)
+        file(line)
+        deviceLogSink?(line)
+    }
+
+    /// Second home for the host transcript, beside `os_log`: LoopKit's device
+    /// log, which the app persists and exports. The session is built by a
+    /// static, so the instance that owns it registers itself here.
+    private static let sinkLock = NSLock()
+    nonisolated(unsafe) private static var _deviceLogSink: (@Sendable (String) -> Void)?
+    static var deviceLogSink: (@Sendable (String) -> Void)? {
+        get { sinkLock.withLock { _deviceLogSink } }
+        set { sinkLock.withLock { _deviceLogSink = newValue } }
+    }
+
     public var localizedTitle: String { lock.withLock { driverDisplayName } }
 
     public var debugDescription: String {
@@ -250,6 +282,63 @@ public final class TrioPumpManager: PumpManager, @unchecked Sendable {
     /// `TrioPumpManagerState.storageNamespace`.
     public var storageNamespace: String { lock.withLock { state.storageNamespace } }
 
+    /// The history sync running right now, if one is. Walking a pump's whole
+    /// record takes minutes, so the app shows that it is happening rather
+    /// than leaving a screen that looks stalled.
+    var historyTask: Task<Void, Never>?
+
+    /// The address binding in flight, so concurrent commands share one scan.
+    private var bindTask: Task<Void, Never>?
+
+    /// The periodic status poll.
+    private var pollTask: Task<Void, Never>?
+
+    /// Fired once when a delivering command first reports progress.
+    var deliveryStartedHook: (@Sendable () -> Void)?
+
+    /// Set while the user's own cancellation is in flight.
+    ///
+    /// A bolus that is stopped ends with an outcome of "unknown", because the
+    /// engine cannot say what came out. That is correct, but it is not news:
+    /// the user asked for it. Treating it as an interrupted link raises an
+    /// alarm about a working pump for something that just worked.
+    var isCancelling = false
+
+    /// Answers a caller exactly once, whichever comes first: the pump
+    /// starting to deliver, or the command settling.
+    final class AnswerOnce: @unchecked Sendable {
+        private let lock = NSLock()
+        private var answered = false
+        func claim() -> Bool {
+            lock.withLock {
+                defer { answered = true }
+                return !answered
+            }
+        }
+    }
+
+    /// What the pump's status is re-read at, beside Trio's own loop.
+    public var pollInterval: TimeInterval {
+        get { lock.withLock { state.statusRefreshInterval } }
+        set { store { $0.statusRefreshInterval = max(5, newValue) } }
+    }
+
+    /// The choices offered in the pump's settings. Five seconds is the floor:
+    /// below it the link spends its whole life answering, and the pump's own
+    /// battery pays for it.
+    public static let statusRefreshChoices: [TimeInterval] = [5, 10, 30, 60, 300]
+
+    public struct HistorySyncState: Sendable, Equatable {
+        public let startedAt: Date
+        public let steps: Int
+    }
+
+    public func historySync() async -> HistorySyncState? {
+        guard lock.withLock({ historyTask != nil }) else { return nil }
+        guard let progress = await session.progress() else { return nil }
+        return HistorySyncState(startedAt: progress.startedAt, steps: progress.steps)
+    }
+
     /// The app-side session: the linked driver, CoreBluetooth, the keychain
     /// and CryptoKit. Not used by any test — tests pass their own session.
     /// Whether this build carries insulin delivery, for callers that have no
@@ -268,14 +357,24 @@ public final class TrioPumpManager: PumpManager, @unchecked Sendable {
         // the pairing that was just imported in a store nothing reads again.
         // See `TrioPumpManagerState.storageNamespace`.
         let namespace = state.storageNamespace
+        // Handed back so a relaunch connects straight away. Without it the
+        // first command of every launch races a scan and fails.
+        var known: [Address: UUID] = [:]
+        if let address = state.pumpAddress, let identifier = state.peripheralIdentifier {
+            known[address] = identifier
+        }
         let engine = try handle.newEngine(
             variantId: variant.id,
             config: Config(address: state.pumpAddress, utcOffsetSecs: Int32(state.timeZone.secondsFromGMT()))
         )
         let services = HostServices(
-            ble: CoreBluetoothTransport(restoreIdentifier: "org.nightscout.TrioPumpAdapter"),
+            ble: CoreBluetoothTransport(
+                knownPeripherals: known,
+                restoreIdentifier: "org.nightscout.TrioPumpAdapter"
+            ),
             store: KeychainStore(namespace: namespace),
-            crypto: CryptoKitCryptoProvider(namespace: namespace)
+            crypto: CryptoKitCryptoProvider(namespace: namespace),
+            log: Self.hostLog
         )
         return PumpHostSession(
             driverInfo: info,
@@ -303,12 +402,134 @@ public final class TrioPumpManager: PumpManager, @unchecked Sendable {
     /// Start the host loop and let the engine settle. Until this runs, the
     /// pairing state is `.loading`.
     public func start() {
+        Self.deviceLogSink = { [weak self] line in self?.log(level: 1, line: line) }
         let session = session
         Task { [weak self] in
+            // Live events, as the engine reports them. Without this the only
+            // time anything is applied is when a command ends — so a bolus
+            // replays its whole progress, from zero back up, after it has
+            // already finished.
+            await session.setEventObserver { [weak self] events in
+                self?.handle(events: events)
+            }
             await session.start()
             guard let self else { return }
+            await self.bindPumpAddress()
             await self.refreshPairingState()
+            self.startPolling()
         }
+    }
+
+    /// Re-read the pump's status on its own cadence.
+    ///
+    /// Trio asks once every five minutes, which is its loop, not a pump's
+    /// rhythm: a bolus started on the pump, a suspension cleared by hand or a
+    /// cartridge change would all stay invisible for minutes. The driver
+    /// declares no notify characteristic — it polls `GetSystemStatus` and
+    /// `GetBolusStatus` — so polling is the only way to see any of it sooner.
+    func startPolling() {
+        pollTask?.cancel()
+        pollTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                let interval = self.pollInterval
+                try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
+                guard !Task.isCancelled, self.pumpPairingState.isPaired else { continue }
+                await self.refreshStatus()
+            }
+        }
+    }
+
+    func stopPolling() {
+        pollTask?.cancel()
+        pollTask = nil
+    }
+
+    /// One status read, applied. Shares the FIFO gate with everything else,
+    /// so it waits behind a lot of history rather than cutting into it.
+    func refreshStatus() async {
+        await bindPumpAddress()
+        let run = await session.submit(.status)
+        applyOutcome(events: run.events)
+        guard case let .completed(.status(status)) = run.result else { return }
+        apply(pumpStatus: status)
+        store { $0.lastSync = Date() }
+    }
+
+    /// Tie the address the driver addresses this pump by to a peripheral
+    /// CoreBluetooth will connect to.
+    ///
+    /// CoreBluetooth never exposes a hardware MAC and will only connect to a
+    /// peripheral it has seen, so an address that came from a pairing record
+    /// names nothing it can reach. The driver is the only layer that can read
+    /// a device's identity out of an advertisement, and it reports it as
+    /// `DriverMatch.address`; this compares the two addresses and binds,
+    /// without knowing how either was derived. Redone every launch, because
+    /// the binding lives in the transport and each launch builds a new one.
+    func bindPumpAddress(timeout: TimeInterval = 20) async {
+        // Every command path asks for this, so the scan must happen once and
+        // the rest must wait on that one rather than each starting their own.
+        let existing: Task<Void, Never>? = lock.withLock { bindTask }
+        if let existing {
+            await existing.value
+            return
+        }
+        let task = Task { await self.scanAndBind(timeout: timeout) }
+        lock.withLock { bindTask = task }
+        await task.value
+        lock.withLock { bindTask = nil }
+    }
+
+    private func scanAndBind(timeout: TimeInterval) async {
+        guard let address = lock.withLock({ state.pumpAddress }),
+              let transport = await session.bluetooth,
+              !transport.knows(address)
+        else { return }
+        let driverId = driverInfo?.id
+
+        // A pump iOS is still connected to does not advertise, so a scan
+        // cannot see it. Ask for the live connections first: it is immediate,
+        // and it is the only thing that works after a relaunch that left the
+        // link up.
+        let services = Set((driverInfo?.gatt ?? []).map(\.service))
+        for advertisement in transport.connected(withServices: Array(services)) {
+            guard let claimed = DiscoveredPumpFilter.claimed(advertisement, driverId: driverId),
+                  (claimed.match.address ?? advertisement.address) == address,
+                  transport.bind(address, toAdvertised: advertisement.address)
+            else { continue }
+            store { $0.peripheralIdentifier = transport.peripheralIdentifiers[address] }
+            Self.hostLog("bound the pump's address to a peripheral iOS already holds")
+            return
+        }
+
+        let search = Task { () -> Bool in
+            for await advertisement in transport.scan(matching: nil) {
+                if Task.isCancelled { return false }
+                guard let claimed = DiscoveredPumpFilter.claimed(advertisement, driverId: driverId) else {
+                    continue
+                }
+                // No derived address means the driver has nothing better than
+                // what the scan reported, so that is the address to compare.
+                guard (claimed.match.address ?? advertisement.address) == address else { continue }
+                return transport.bind(address, toAdvertised: advertisement.address)
+            }
+            return false
+        }
+        let limit = Task {
+            try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
+            search.cancel()
+        }
+        let bound = await search.value
+        limit.cancel()
+        transport.stopScan()
+        if let identifier = transport.peripheralIdentifiers[address] {
+            store { $0.peripheralIdentifier = identifier }
+        }
+        Self.hostLog(
+            bound
+                ? "bound the pump's address to a scanned peripheral"
+                : "no advertisement claimed this address within \(Int(timeout)) s"
+        )
     }
 
     public func refreshPairingState() async {
@@ -334,10 +555,23 @@ public final class TrioPumpManager: PumpManager, @unchecked Sendable {
 
     // MARK: - DeviceManager odds and ends
 
-    public func acknowledgeAlert(alertIdentifier _: Alert.AlertIdentifier, completion: @escaping (Error?) -> Void) {
-        // The driver raises alarms as history and status, not as LoopKit
-        // alerts, so there is nothing to acknowledge on the device.
-        completion(nil)
+    // The driver raises alarms as history and status, not as LoopKit alerts,
+    // so there is nothing to acknowledge on the device.
+    public func acknowledgeAlert(alertIdentifier _: Alert.AlertIdentifier) async throws {}
+
+    public var pluginIdentifier: String { Self.pluginIdentifier }
+
+    /// No contact since the last sync deadline. The host loop is the only
+    /// thing that talks to the pump, so this is what it last managed.
+    public var inSignalLoss: Bool { lock.withLock { state.lastSync } == nil }
+
+    /// A pump this manager cannot command: not paired, or the engine rejected
+    /// its key. Both are states a user has to resolve.
+    public var isInoperable: Bool {
+        switch lock.withLock({ pairingState }) {
+        case .paired: return false
+        default: return true
+        }
     }
 
     public func getSoundBaseURL() -> URL? { nil }
@@ -456,9 +690,11 @@ public final class TrioPumpManager: PumpManager, @unchecked Sendable {
     public func prepareForDeactivation(_ completion: @escaping (Error?) -> Void) {
         let completion = UncheckedSendable(completion)
         let session = session
-        Task { [weak self] in
+        Task {
+            // Stop delivery first; this LoopKit has no deactivation callback
+            // to make afterwards.
             await session.stop()
-            self?.notifyDelegateOfDeactivation { completion.value(nil) }
+            completion.value(nil)
         }
     }
 }

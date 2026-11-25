@@ -18,6 +18,17 @@ public final class VirtualClock: HostClock, @unchecked Sendable {
     public var now: MonotonicTime { lock.withLock { monotonic } }
     public var wallClock: UTCTime { lock.withLock { wall } }
 
+    /// Nothing sleeps: the clock jumps to the deadline, so a test that drives
+    /// a driver which waits on time stays deterministic and instant.
+    public func sleep(until deadline: MonotonicTime) async {
+        lock.withLock {
+            guard deadline.milliseconds > monotonic.milliseconds else { return }
+            let delta = deadline.milliseconds - monotonic.milliseconds
+            monotonic = deadline
+            wall = UTCTime(unixMilliseconds: wall.unixMilliseconds &+ delta)
+        }
+    }
+
     public func advance(by interval: TimeInterval) {
         lock.withLock {
             monotonic = monotonic.advanced(by: interval)

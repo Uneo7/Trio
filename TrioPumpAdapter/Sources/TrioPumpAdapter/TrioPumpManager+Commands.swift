@@ -22,6 +22,7 @@ public extension TrioPumpManager {
     // MARK: - Bolus
 
     func enactBolus(
+        decisionId: UUID?,
         units: Double,
         activationType: BolusActivationType,
         completion: @escaping (PumpManagerError?) -> Void
@@ -43,9 +44,27 @@ public extension TrioPumpManager {
         }
 
         setBolusState(.initiating)
-        run(.bolus(milliunits: milliunits), automatic: activationType.isAutomatic) { [weak self] result in
+        // Minted here, before anything is sent, and carried unchanged for the
+        // life of the dose — through every re-report, through a cancellation
+        // and across a relaunch. Nothing that changes while the pump is
+        // delivering goes into it.
+        let dose = TrioPumpManagerState.CommandedDose(
+            identifier: snapshot.state.mintDoseIdentifier(),
+            startDate: Date(),
+            requestedMilliunits: milliunits,
+            automatic: activationType.isAutomatic
+        )
+        // LoopKit is owed an answer when the bolus has *started*, not when it
+        // has finished: the command runs for the whole of the delivery, and a
+        // caller that waits for it blocks its UI for minutes on a dose that is
+        // already running. Progress is the evidence; the outcome still closes
+        // the dose afterwards.
+        let answered = AnswerOnce()
+        onDeliveryStarted { if answered.claim() { completion.value(nil) } }
+        runDelivering(.bolus(milliunits: milliunits), dose: dose) { [weak self] result in
+            self?.clearDeliveryStartedHook()
             self?.setBolusState(.noBolus)
-            completion.value(result.pumpManagerError)
+            if answered.claim() { completion.value(result.pumpManagerError) }
         }
     }
 
@@ -53,29 +72,60 @@ public extension TrioPumpManager {
     /// `Engine::stop()`, which is never refused and never queued behind the
     /// bolus it is cancelling (rule E4). That is what `emergencyStop` drives.
     ///
-    /// The amount actually delivered is not in the stop's own outcome, so this
-    /// returns `nil` — which LoopKit documents as "cancelled bolus information
-    /// is not available". The real figure arrives with the next history sync,
-    /// under the pump's own record identity, where it cannot be double-counted.
+    /// The stop's own outcome carries no amount — it finishes `Report.done`.
+    /// The amount is on the finish of the command that was *delivering*,
+    /// which the stop ends: `Report.delivered(_)`, or
+    /// `Approximation.bolus(requested:delivered:duration:)`. That is what is
+    /// taken here, and the dose in flight is closed with it under the identity
+    /// it was registered with. When no amount came back the dose stays
+    /// mutable and this returns nil — LoopKit's "cancelled bolus information
+    /// is not available" — and pump history finalizes it on the next sync.
     func cancelBolus(completion: @escaping (PumpManagerResult<DoseEntry?>) -> Void) {
         let completion = UncheckedSendable(completion)
         setBolusState(.canceling)
+        lock.withLock { isCancelling = true }
         let session = hostSession
         Task { [weak self] in
+            await self?.bindPumpAddress()
             let run = await session.emergencyStop()
-            self?.apply(events: run.events)
-            self?.setBolusState(.noBolus)
+            guard let self else { return }
+            defer { self.lock.withLock { self.isCancelling = false } }
+            self.applyOutcome(events: run.events)
+            self.setBolusState(.noBolus)
             if let error = run.result.pumpManagerError {
-                self?.complete { completion.value(.failure(error)) }
-            } else {
-                self?.complete { completion.value(.success(nil)) }
+                // A stop that did not report its own outcome still did its
+                // job if the dose it was stopping has finished. The evidence
+                // that delivery ended is the delivering command's own finish,
+                // not the stop's acknowledgement — and telling the user the
+                // cancellation failed, when the insulin has stopped, sends
+                // them to the pump to cancel something that is already over.
+                guard let delivered = Self.deliveredMilliunits(
+                    inFinishedEvents: run.events,
+                    excluding: run.id
+                ) else {
+                    self.complete { completion.value(.failure(error)) }
+                    return
+                }
+                let dose = await self.finalizeInFlightDose(
+                    deliveredMilliunits: delivered,
+                    endDate: Date()
+                )
+                self.complete { completion.value(.success(dose)) }
+                return
             }
+            guard let delivered = Self.deliveredMilliunits(inFinishedEvents: run.events, excluding: run.id) else {
+                self.complete { completion.value(.success(nil)) }
+                return
+            }
+            let dose = await self.finalizeInFlightDose(deliveredMilliunits: delivered, endDate: Date())
+            self.complete { completion.value(.success(dose)) }
         }
     }
 
     // MARK: - Temp basal
 
     func enactTempBasal(
+        decisionId: UUID?,
         unitsPerHour: Double,
         for duration: TimeInterval,
         completion: @escaping (PumpManagerError?) -> Void
@@ -246,7 +296,7 @@ public extension TrioPumpManager {
         let maxBolus = deliveryLimits.maximumBolus.map {
             TrioInsulin.milliunits(
                 flooring: TrioInsulin
-                    .decimalUnits(fromLoopKit: $0.doubleValue(for: .internationalUnit()))
+                    .decimalUnits(fromLoopKit: $0.doubleValue(for: .internationalUnit))
             )
         } ?? 0
         let maxBasal = deliveryLimits.maximumBasalRate.map {
@@ -277,6 +327,7 @@ public extension TrioPumpManager {
         let session = hostSession
         Task { [weak self] in
             guard let self else { return }
+            await self.bindPumpAddress()
             await self.refreshPairingState()
             guard self.pumpPairingState.isPaired else {
                 let lastSync = self.lastSync
@@ -284,19 +335,159 @@ public extension TrioPumpManager {
                 return
             }
 
+            // The quick pass: what the loop needs to decide anything at all —
+            // therapy state, battery, reservoir. It is one short exchange.
             let statusRun = await session.submit(.status)
-            self.apply(events: statusRun.events)
-            if case let .completed(.status(status)) = statusRun.result {
-                self.apply(pumpStatus: status)
+            self.applyOutcome(events: statusRun.events)
+            guard case let .completed(.status(status)) = statusRun.result else {
+                // The pump did not answer. Saying "current as of now" here
+                // would tell Loop that a stale therapy state — a suspension
+                // the user has since cleared, above all — is this instant's
+                // truth, and every delivery would be refused on it.
+                Self.hostLog("status did not complete: \(statusRun.result)")
+                let lastSync = self.lastSync
+                self.complete { completion.value?(lastSync) }
+                self.syncHistoryIfIdle(session: session)
+                return
             }
-
-            if self.deliveryCapability.supports(.readHistory) {
-                await self.syncHistory(session: session)
-            }
-
+            self.apply(pumpStatus: status)
             let now = Date()
             self.store { $0.lastSync = now }
             self.complete { completion.value?(now) }
+
+            await self.syncClockIfDue(session: session, status: statusRun.result)
+
+            // History is a different job on a different timescale: a pump
+            // being adopted has a whole record to walk, which takes minutes.
+            // Loop is not made to wait on it, and a second request while one
+            // is running does not start a second walk.
+            self.syncHistoryIfIdle(session: session)
+        }
+    }
+
+    /// Put the pump's clock to the app's, at most hourly.
+    ///
+    /// The driver owns the decision: `syncClock` reads the pump's clock, does
+    /// nothing when it is already within tolerance, and otherwise waits for a
+    /// second boundary before setting it. This only paces the asking, and
+    /// reports the drift the status had already shown.
+    func syncClockIfDue(session: PumpHostSession, status: CommandResult?) async {
+        guard deliveryCapability.supports(.syncClock) else { return }
+        let snapshot = currentSnapshot()
+        let now = Date()
+        if let last = snapshot.state.lastClockSync, now.timeIntervalSince(last) < Self.clockSyncInterval {
+            return
+        }
+        let drift: TimeInterval?
+        if case let .completed(.status(pumpStatus)) = status, let local = pumpStatus.clockLocalSeconds {
+            let expected = now.timeIntervalSince1970 + Double(snapshot.state.timeZone.secondsFromGMT(for: now))
+            drift = Double(local) - expected
+        } else {
+            drift = nil
+        }
+
+        Self.hostLog("clock sync offered, drift \(drift.map { String(format: "%.1f s", $0) } ?? "unknown")")
+        let run = await session.submit(.syncClock)
+        apply(events: run.events)
+        guard case .completed = run.result else {
+            Self.hostLog("clock sync did not complete: \(run.result)")
+            return
+        }
+        store { $0.lastClockSync = now }
+        if let drift, abs(drift) >= 5 {
+            complete { [weak self] in
+                guard let self else { return }
+                self.delegate?.pumpManager(self, didAdjustPumpClockBy: -drift)
+            }
+        }
+    }
+
+    /// Read history and report what it found, unless that is already running.
+    func syncHistoryIfIdle(session: PumpHostSession) {
+        guard deliveryCapability.supports(.readHistory) else { return }
+        let started: Bool = lock.withLock {
+            guard historyTask == nil else { return false }
+            historyTask = Task { [weak self] in
+                Self.hostLog("history sync started")
+                await self?.syncHistory(session: session)
+                Self.hostLog("history sync finished")
+                self?.lock.withLock { self?.historyTask = nil }
+            }
+            return true
+        }
+        guard started else { return }
+    }
+
+    private func syncHistory(session: PumpHostSession) async {
+        var limit = Self.historyPageSize
+        var history = await readHistory(session: session, limit: limit)
+        // The pump serves history newest-first, so a bounded read returns the
+        // newest N above the cursor. A full page whose oldest record is still
+        // above the cursor therefore hides a gap below the window, and the
+        // only way further back is to ask for more at once.
+        //
+        // Only once there is a cursor to be behind. On the first sync of a
+        // pump that has been in service there is no record to keep whole: the
+        // gap below the window is the whole of its past, which is older than
+        // `doseRecordStart` and no business of Trio's. Escalating there walks
+        // thousands of records to the cap, every time, for nothing.
+        while currentSnapshot().state.lastHistorySequence > 0,
+              history.entryCount >= Int(limit),
+              let oldest = history.oldestSequence,
+              oldest > currentSnapshot().state.lastHistorySequence,
+              limit < Self.historyPageCap
+        {
+            limit = min(limit &* 2, Self.historyPageCap)
+            Self.hostLog("history page was full with a gap below it, re-reading the newest \(limit)")
+            history = await readHistory(session: session, limit: limit)
+        }
+
+        // One batch, carrying the whole of pending delivery: the history just
+        // read, plus the dose this adapter has in flight — either still
+        // mutable, or closed by a record of it in that history.
+        var events = history.events
+        let unaccounted: TrioPumpManagerState.CommandedDose?
+        if let finalized = history.finalizedInFlight {
+            events.append(finalized.event)
+            unaccounted = nil
+        } else if let dose = currentSnapshot().state.inFlightDose {
+            events.append(pendingEvent(for: dose))
+            unaccounted = dose
+        } else {
+            unaccounted = nil
+        }
+
+        let now = Date()
+        // Published on every sync, with no new doses as readily as with them:
+        // the advancing date is how Loop learns delivery is accounted for up
+        // to this instant. It advances here and nowhere else, because only a
+        // history read can account for anything.
+        let reconciliation = reconciliationDate(at: now, unaccounted: unaccounted)
+        let error = await deliver(
+            events: events,
+            lastReconciliation: reconciliation,
+            replacePendingEvents: true
+        )
+        store {
+            // A record of what this adapter commanded is only worth keeping
+            // while pump history can still be read against it.
+            $0.commandedDoses.removeAll { dose in
+                dose.finishedDate.map { now.timeIntervalSince($0) > Self.doseRecordRetention } ?? false
+            }
+            if $0.doseRecordStart == nil { $0.doseRecordStart = now }
+            guard error == nil else { return }
+            $0.lastReconciliation = reconciliation
+            if let highest = history.highestSequence {
+                $0.lastHistorySequence = max($0.lastHistorySequence, highest)
+            }
+            // Closed by the pump's own record of it, under the identity it
+            // was opened with, with the pump's own milliunits.
+            if let finalized = history.finalizedInFlight,
+               let index = $0.commandedDoses.firstIndex(where: { $0.identifier == finalized.identifier })
+            {
+                $0.commandedDoses[index].deliveredMilliunits = finalized.deliveredMilliunits
+                $0.commandedDoses[index].finishedDate = finalized.endDate
+            }
         }
     }
 }

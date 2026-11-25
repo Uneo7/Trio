@@ -50,12 +50,19 @@ public enum HistoryMapping {
         }
     }
 
+    /// - Parameter wasProgrammedByPumpUI: whether this record is a dose
+    ///   somebody started on the pump itself. The pump does not say, and
+    ///   nothing here guesses: the caller decides it by reconciling the
+    ///   record against what it commanded, and passes false — "no claim" —
+    ///   whenever it cannot. It is carried on bolus doses only, because a
+    ///   bolus is the only dose that can be told apart that way.
     public static func newPumpEvent(
         from entry: HistoryEntry,
         serial: String,
         profile: [BasalSegment],
         timeZone: TimeZone,
-        insulinType: InsulinType?
+        insulinType: InsulinType?,
+        wasProgrammedByPumpUI: Bool = false
     ) -> NewPumpEvent? {
         let at = date(ofEntry: entry)
         let raw = rawIdentity(serial: serial, sequence: entry.sequence)
@@ -63,19 +70,48 @@ public enum HistoryMapping {
 
         switch entry.event {
         case let .bolus(kind, requestedMilliunits, deliveredMilliunits, seconds, automatic, inProgress):
+            // An absolute temp basal is delivered as an extended bolus, so a
+            // record of one is basal, not a dose the user gave. Reporting it
+            // as a bolus would put scheduled basal into Loop's bolus history
+            // and leave the temp basal it replaced unaccounted for.
+            //
+            // The two are indistinguishable in pump history: a user-commanded
+            // extended bolus looks the same. This holds because Trio never
+            // commands one — if it ever does, this assumption breaks and the
+            // driver would have to tell the two apart.
+            if kind == .extended, seconds > 0 {
+                let hours = Double(seconds) / 3600
+                let delivered = TrioInsulin.loopKitUnits(milliunits: deliveredMilliunits)
+                let dose = DoseEntry(
+                    type: .tempBasal,
+                    startDate: at,
+                    endDate: at.addingTimeInterval(TimeInterval(seconds)),
+                    value: TrioInsulin.loopKitUnits(milliunits: requestedMilliunits) / hours,
+                    unit: .unitsPerHour,
+                    decisionId: nil,
+                    deliveredUnits: delivered,
+                    syncIdentifier: syncIdentifier,
+                    insulinType: insulinType,
+                    automatic: true,
+                    isMutable: inProgress
+                )
+                return NewPumpEvent(date: at, dose: dose, raw: raw, title: "Temp Basal", type: .tempBasal)
+            }
             let dose = DoseEntry(
                 type: .bolus,
                 startDate: at,
                 endDate: at.addingTimeInterval(TimeInterval(seconds)),
                 value: TrioInsulin.loopKitUnits(milliunits: requestedMilliunits),
                 unit: .units,
+                decisionId: nil,
                 deliveredUnits: TrioInsulin.loopKitUnits(milliunits: deliveredMilliunits),
                 syncIdentifier: syncIdentifier,
                 insulinType: insulinType,
                 automatic: automatic,
                 // `Bolus { in_progress: true }` maps straight onto
                 // `DoseEntry.isMutable`: the amount can still change.
-                isMutable: inProgress
+                isMutable: inProgress,
+                wasProgrammedByPumpUI: wasProgrammedByPumpUI
             )
             return NewPumpEvent(date: at, dose: dose, raw: raw, title: title(forBolus: kind), type: .bolus)
 
@@ -88,10 +124,12 @@ public enum HistoryMapping {
                 endDate: at,
                 value: TrioInsulin.loopKitUnits(milliunits: deliveredMilliunits),
                 unit: .units,
+                decisionId: nil,
                 deliveredUnits: TrioInsulin.loopKitUnits(milliunits: deliveredMilliunits),
                 syncIdentifier: syncIdentifier,
                 insulinType: insulinType,
-                automatic: false
+                automatic: false,
+                wasProgrammedByPumpUI: wasProgrammedByPumpUI
             )
             return NewPumpEvent(date: at, dose: dose, raw: raw, title: "Extended bolus", type: .bolus)
 
@@ -110,6 +148,7 @@ public enum HistoryMapping {
                 endDate: at.addingTimeInterval(TimeInterval(seconds)),
                 value: TrioInsulin.loopKitUnitsPerHour(milliunitsPerHour: milliunitsPerHour),
                 unit: .unitsPerHour,
+                decisionId: nil,
                 syncIdentifier: syncIdentifier,
                 scheduledBasalRate: scheduledQuantity(profile: profile, at: at, timeZone: timeZone),
                 insulinType: insulinType,
@@ -156,7 +195,7 @@ public enum HistoryMapping {
                 date: at,
                 dose: nil,
                 raw: raw,
-                title: "Alarm",
+                title: title(forAlarm: alarm),
                 type: .alarm,
                 alarmType: alarmType(alarm)
             )
@@ -166,7 +205,10 @@ public enum HistoryMapping {
                 date: at,
                 dose: nil,
                 raw: raw,
-                title: "Alarm cleared",
+                title: String(
+                    format: String(localized: "%@ cleared", comment: "A pump alarm that has ended"),
+                    title(forAlarm: alarm)
+                ),
                 type: .alarmClear,
                 alarmType: alarmType(alarm)
             )
@@ -197,6 +239,31 @@ public enum HistoryMapping {
             // Not dropped. An unmapped record still has an identity, and
             // dropping it would make the next sync read it again forever.
             return NewPumpEvent(date: at, dose: nil, raw: raw, title: "Pump event (\(detail))")
+        }
+    }
+
+    /// What the alarm was, in the history row's own title.
+    ///
+    /// Trio renders a pump event's title and nothing else, so an alarm whose
+    /// title is the word "Alarm" tells the reader only that something rang.
+    /// `PumpAlarmType` carries the detail but nothing displays it.
+    public static func title(forAlarm alarm: Alarm) -> String {
+        switch alarm.kind {
+        case .occlusion: return String(localized: "Occlusion", comment: "Pump alarm")
+        case .reservoirLow: return String(localized: "Reservoir low", comment: "Pump alarm")
+        case .reservoirEmpty: return String(localized: "Reservoir empty", comment: "Pump alarm")
+        case .batteryLow: return String(localized: "Battery low", comment: "Pump alarm")
+        case .batteryEmpty: return String(localized: "Battery empty", comment: "Pump alarm")
+        case .autoOff: return String(localized: "Auto-off", comment: "Pump alarm")
+        case .noDelivery: return String(localized: "Delivery stopped", comment: "Pump alarm")
+        case .other,
+             .unrecognized:
+            // The pump's own number, because a code is what a support thread
+            // can actually look up.
+            return String(
+                format: String(localized: "Pump alarm %@", comment: "Pump alarm with its device code"),
+                String(alarm.code)
+            )
         }
     }
 
@@ -232,11 +299,11 @@ public enum HistoryMapping {
         profile: [BasalSegment],
         at date: Date,
         timeZone: TimeZone
-    ) -> HKQuantity? {
+    ) -> LoopQuantity? {
         guard let scheduled = TempBasalResolution.scheduledMilliunitsPerHour(
             profile: profile, at: date, timeZone: timeZone
         ) else { return nil }
-        return HKQuantity(
+        return LoopQuantity(
             unit: .internationalUnitsPerHour,
             doubleValue: TrioInsulin.loopKitUnitsPerHour(milliunitsPerHour: scheduled)
         )

@@ -4,7 +4,7 @@ import PackageDescription
 let package = Package(
     name: "TrioPumpAdapter",
     defaultLocalization: "en",
-    platforms: [.iOS(.v17), .macOS(.v14)],
+    platforms: [.iOS("17.6"), .macOS(.v14)],
     products: [
         .library(name: "TrioPumpAdapter", targets: ["TrioPumpAdapter"])
     ],

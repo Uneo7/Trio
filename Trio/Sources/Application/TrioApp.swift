@@ -3,6 +3,8 @@ import CoreData
 import Foundation
 import SwiftUI
 import Swinject
+import TrioPumpAdapter
+import YpsoKitUI
 
 extension Notification.Name {
     static let initializationCompleted = Notification.Name("initializationCompleted")
@@ -35,6 +37,9 @@ extension Notification.Name {
     let initState = InitState()
 
     @State private var appState = AppState()
+    /// The pump hand-over drawer, raised by a `pendora://` link over whatever
+    /// is showing. It opens no screen of its own.
+    @State private var pumpHandover: PendoraHandoverViewModel?
     @State private var developmentBranchAlerter = DevelopmentBranchAlerter.shared
     @State private var showLoadingView = true
     @State private var showLoadingError = false
@@ -373,6 +378,9 @@ extension Notification.Name {
                         .environment(\.managedObjectContext, coreDataStack.persistentContainer.viewContext)
                         .environment(appState)
                         .environmentObject(Icons())
+                        // The hand-over is one drawer over whatever is showing;
+                        // it opens no screen of its own.
+                        .pendoraDrawer(pumpHandover)
                         .onOpenURL(perform: handleURL)
                 }
             }
@@ -573,6 +581,26 @@ extension Notification.Name {
         // existed therefore lands on the step that spends it instead of on an
         // offer to add a pump the user already has.
         if let intake = resolver.resolve(PumpSessionIntake.self), intake.offer(url) {
+            if intake.waitingLink.value == .serverKey, let claimed = intake.claimWaitingLink() {
+                let pump = (resolver.resolve(APSManager.self)?.pumpManager as? TrioPumpManager)
+                    ?? TrioPumpManager(rawState: [:])
+                if let pump {
+                    var configured = resolver.resolve(APSManager.self)
+                    Task { @MainActor in
+                        let model = PendoraHandoverViewModel(pump: pump) {
+                            // The link can arrive before the app has any pump
+                            // at all; a successful pairing is what makes this
+                            // one Trio's.
+                            if configured?.pumpManager !== pump {
+                                configured?.pumpManager = pump
+                            }
+                        }
+                        model.accept(link: claimed)
+                        pumpHandover = model
+                    }
+                    return
+                }
+            }
             let router = resolver.resolve(Router.self)
             if router?.mainModalScreen.value != .pumpConfigDirect {
                 router?.mainModalScreen.send(.pumpConfigDirect)

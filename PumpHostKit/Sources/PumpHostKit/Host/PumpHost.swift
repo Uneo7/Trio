@@ -62,6 +62,20 @@ public actor PumpHost {
     /// Upper bound on actions per drain, so a looping engine fails loudly.
     private let stepBudget: Int
 
+    /// How far the command in flight has got, as a count of actions
+    /// performed since it was submitted, and when it started.
+    ///
+    /// Generic: the host cannot know what a driver is doing, only how much of
+    /// it there has been. A long command — a first history sync is the
+    /// obvious one — is otherwise indistinguishable from a hung one, both to
+    /// the app and to the person waiting.
+    public struct Progress: Sendable, Equatable {
+        public let startedAt: Date
+        public let steps: Int
+    }
+
+    public private(set) var progress: Progress?
+
     public private(set) var transcript: [String] = []
     public private(set) var violations: [Violation] = []
     /// Events the engine has reported and nobody has taken yet.
@@ -124,37 +138,82 @@ public actor PumpHost {
             violations.append(violation)
             throw violation
         }
+        // Time is the host's to supply, and a driver that has never been
+        // given any falls back to whatever it must. A pairing counter or a
+        // dose timestamp built from that fallback is wrong in a way the pump
+        // notices, so every command starts from the real clock.
+        engine.handleWallClock(unixMillis: services.clock.wallClock.unixMilliseconds)
         let id = try engine.submit(command: command)
-        try await run()
+        progress = Progress(startedAt: services.clock.wallClock.date, steps: 0)
+        defer { progress = nil }
+        try await runHonouringTimeouts()
         return id
     }
 
-    /// Bring delivery back to a safe state, then run.
+    /// Run, and keep running across the waits the engine asks for.
+    ///
+    /// `run()` alone stops as soon as the engine has no action left, which is
+    /// also what it looks like when the engine is waiting on the clock rather
+    /// than on the pump. A command that lines up with time — setting the
+    /// pump's clock on a second boundary — would then be abandoned half done,
+    /// and report nothing, which is indistinguishable from a pump that never
+    /// answered.
+    private func runHonouringTimeouts() async throws {
+        while true {
+            try await run()
+            guard let at = engine.pollTimeout() else { return }
+            note("waiting for the engine's own deadline")
+            await services.clock.sleep(until: MonotonicTime(milliseconds: at))
+            engine.handleTimeout(nowMillis: at)
+        }
+    }
+
+    /// Bring delivery back to a safe state.
+    ///
+    /// Never queued behind anything: it is submitted straight to the engine.
+    /// But it must not start a second action loop — this actor is reentrant,
+    /// so a stop issued while a bolus is delivering would have two loops
+    /// polling one engine, each taking actions meant for the other. Neither
+    /// would settle, and the stop would report nothing for a cancellation
+    /// that did reach the pump. When something is already running, the stop
+    /// is left for that loop to drain.
     @discardableResult
     public func emergencyStop() async throws -> UInt32 {
         let id = engine.stop()
-        try await run()
+        note("stop submitted")
+        if !isRunning { try await runHonouringTimeouts() }
         return id
     }
 
+    /// Whether an action loop is draining the engine right now.
+    public private(set) var isRunning = false
+
     /// Drain actions until the engine has nothing left to ask for.
     public func run() async throws {
+        isRunning = true
+        defer { isRunning = false }
         for _ in 0 ..< stepBudget {
             deliverNotifications()
             collectEvents()
 
             guard let action = engine.pollAction() else {
                 collectEvents()
+                note("idle: the engine asked for nothing more")
                 return
             }
-            transcript.append(action.transcriptLine)
+            if let current = progress {
+                progress = Progress(startedAt: current.startedAt, steps: current.steps + 1)
+            }
+            note(action.transcriptLine)
 
             if let violation = check(action) {
                 violations.append(violation)
+                note("op#\(action.id) refused by the host: \(violation)")
                 throw violation
             }
 
             let completion = await perform(action)
+            note("op#\(action.id) -> \(completion.transcriptLine)")
             do {
                 try engine.handleCompletion(id: action.id, completion: completion)
             } catch {
@@ -165,7 +224,18 @@ public actor PumpHost {
         }
         let violation = Violation.neverSettled(afterSteps: stepBudget)
         violations.append(violation)
+        note("\(violation)")
         throw violation
+    }
+
+    /// Append to the transcript and hand the line to the app's log.
+    ///
+    /// The transcript is a window, not an archive: a long session would
+    /// otherwise grow without bound. The app's sink keeps everything.
+    private func note(_ line: String) {
+        transcript.append(line)
+        if transcript.count > 400 { transcript.removeFirst(transcript.count - 400) }
+        services.log(line)
     }
 
     /// Let host time reach `deadline`, firing engine timeouts on the way, and

@@ -141,3 +141,32 @@ public extension Data {
 /// every file that imports both has to qualify it. This alias is the host's
 /// spelling; it is the same type, not a wrapper.
 public typealias PumpNotification = OsaidBindings.Notification
+
+public extension BleResult {
+    /// Redacted: byte counts and status codes, never payloads.
+    var transcriptLine: String {
+        switch self {
+        case .done: return "done"
+        case let .data(bytes): return "data \(bytes.count)B"
+        case let .status(code): return String(format: "status 0x%02X", code)
+        case .timeout: return "timeout"
+        case .disconnected: return "disconnected"
+        case .failed: return "failed"
+        case let .unrecognized(detail): return "unrecognized \(detail)"
+        }
+    }
+}
+
+public extension Completion {
+    var transcriptLine: String {
+        switch self {
+        case let .ble(result): return result.transcriptLine
+        case .stored: return "stored"
+        case let .loaded(bytes): return bytes.map { "loaded \($0.count)B" } ?? "loaded nothing"
+        case let .wrapped(bytes): return "wrapped \(bytes.count)B"
+        case .secret: return "secret"
+        case let .publicKey(bytes): return "publicKey \(bytes.count)B"
+        case .failed: return "failed"
+        }
+    }
+}

@@ -97,6 +97,12 @@ public extension View {
     func pendoraDrawer(_ model: PendoraHandoverViewModel) -> some View {
         modifier(PendoraDrawer(model: model))
     }
+
+    /// Nothing to present when no hand-over is in flight.
+    @ViewBuilder
+    func pendoraDrawer(_ model: PendoraHandoverViewModel?) -> some View {
+        if let model { modifier(PendoraDrawer(model: model)) } else { self }
+    }
 }
 
 struct PendoraDrawer: ViewModifier {

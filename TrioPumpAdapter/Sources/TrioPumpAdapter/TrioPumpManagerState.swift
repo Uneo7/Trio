@@ -60,9 +60,88 @@ public struct TrioPumpManagerState: Sendable, Equatable {
     public var insulinType: InsulinType?
 
     public var lastSync: Date?
+    /// How far delivery is accounted for, as last published to LoopKit. It
+    /// never moves past delivery this adapter has not accounted for.
+    public var lastReconciliation: Date?
     /// The highest history sequence already handed to Trio. The next read
     /// starts after it.
     public var lastHistorySequence: UInt32
+
+    /// A dose this adapter commanded.
+    ///
+    /// One record, three jobs, and they are the same job seen from three
+    /// sides:
+    ///
+    /// * While it is delivering it is the dose reported *mutable*, before the
+    ///   pump can be lost, under an identity that never changes.
+    /// * After a link loss it is what pump history finalizes against.
+    /// * Once it is finished it is kept a while longer, because a history
+    ///   record that matches nothing here is a dose somebody started on the
+    ///   pump itself.
+    public struct CommandedDose: Sendable, Equatable {
+        /// The dose's identity for its whole life. Minted when the command is
+        /// submitted and never derived from anything that changes while it is
+        /// delivering.
+        public var identifier: String
+        public var startDate: Date
+        public var requestedMilliunits: UInt32
+        public var deliveredMilliunits: UInt32
+        public var automatic: Bool
+        /// Nil while the pump may still be delivering it.
+        public var finishedDate: Date?
+
+        public init(
+            identifier: String,
+            startDate: Date,
+            requestedMilliunits: UInt32,
+            deliveredMilliunits: UInt32 = 0,
+            automatic: Bool,
+            finishedDate: Date? = nil
+        ) {
+            self.identifier = identifier
+            self.startDate = startDate
+            self.requestedMilliunits = requestedMilliunits
+            self.deliveredMilliunits = deliveredMilliunits
+            self.automatic = automatic
+            self.finishedDate = finishedDate
+        }
+
+        public var isInFlight: Bool { finishedDate == nil }
+
+        /// The bytes the identity travels in. `NewPumpEvent` derives
+        /// `syncIdentifier` from them, so they are byte-for-byte the same on
+        /// every report of this dose.
+        public var raw: Data { Data(identifier.utf8) }
+    }
+
+    /// Every dose this adapter commanded recently, delivering or finished.
+    public var commandedDoses: [CommandedDose]
+
+    /// The dose the pump may still be delivering, if any.
+    public var inFlightDose: CommandedDose? { commandedDoses.first { $0.isInFlight } }
+
+    /// When this adapter began keeping the record above.
+    ///
+    /// A history record older than this cannot be compared against anything,
+    /// so no claim is made about who programmed it — the alternative would be
+    /// to call every dose from before an upgrade the user's.
+    public var doseRecordStart: Date?
+
+    /// When the pump's clock was last put to the app's. The driver decides
+    /// whether an adjustment is needed; this only paces how often it is asked.
+    public var lastClockSync: Date?
+
+    /// The CoreBluetooth identifier the pump's address resolved to, so a
+    /// relaunch connects without scanning for it again. iOS keeps the bond
+    /// against this identifier, so it is also what keeps the pairing usable.
+    public var peripheralIdentifier: UUID?
+
+    /// How often the pump's status is re-read, beside Trio's own five-minute
+    /// loop. The driver polls rather than subscribing — it declares no notify
+    /// characteristic — so this is the only thing that makes a suspension, a
+    /// reservoir change or a bolus started on the pump visible quickly.
+    /// Shorter costs battery on both ends.
+    public var statusRefreshInterval: TimeInterval = 10
 
     /// The profile the pump is running, as last read. A percent temp basal is
     /// resolved against this, so it is kept rather than re-read every time.
@@ -92,6 +171,7 @@ public struct TrioPumpManagerState: Sendable, Equatable {
         // A state built in code and never round-tripped still needs one; a
         // serial, when there is one, is the namespace anything written before
         // this field existed went to.
+        commandedDoses = []
         self.storageNamespace = storageNamespace ?? pumpSerial ?? Self.mintNamespace()
         self.pumpSerial = pumpSerial
         self.pumpFirmware = pumpFirmware
@@ -108,6 +188,10 @@ public struct TrioPumpManagerState: Sendable, Equatable {
 
     /// One per pairing, and never derived from anything the pump says.
     static func mintNamespace() -> String { "pump." + UUID().uuidString }
+
+    /// A fresh dose identity, scoped to this pump's own namespace so two
+    /// pumps on one phone can never mint the same one.
+    func mintDoseIdentifier() -> String { storageNamespace + ".dose." + UUID().uuidString }
 }
 
 // MARK: - Raw state
@@ -135,6 +219,27 @@ public extension TrioPumpManagerState {
             insulinType = InsulinType(rawValue: raw)
         }
         lastSync = rawState["lastSync"] as? Date
+        lastReconciliation = rawState["lastReconciliation"] as? Date
+        doseRecordStart = rawState["doseRecordStart"] as? Date
+        lastClockSync = rawState["lastClockSync"] as? Date
+        peripheralIdentifier = (rawState["peripheralIdentifier"] as? String).flatMap(UUID.init(uuidString:))
+        statusRefreshInterval = (rawState["statusRefreshInterval"] as? NSNumber)?.doubleValue ?? 10
+        if let doses = rawState["commandedDoses"] as? [[String: Any]] {
+            commandedDoses = doses.compactMap { raw in
+                guard let identifier = raw["identifier"] as? String,
+                      let startDate = raw["startDate"] as? Date,
+                      let requested = (raw["requestedMilliunits"] as? NSNumber)?.uint32Value
+                else { return nil }
+                return CommandedDose(
+                    identifier: identifier,
+                    startDate: startDate,
+                    requestedMilliunits: requested,
+                    deliveredMilliunits: (raw["deliveredMilliunits"] as? NSNumber)?.uint32Value ?? 0,
+                    automatic: raw["automatic"] as? Bool ?? false,
+                    finishedDate: raw["finishedDate"] as? Date
+                )
+            }
+        }
         lastHistorySequence = (rawState["lastHistorySequence"] as? NSNumber)?.uint32Value ?? 0
         deliveryIsUncertain = rawState["deliveryIsUncertain"] as? Bool ?? false
         reservoirCapacityMilliunits = (rawState["reservoirCapacityMilliunits"] as? NSNumber)?.uint32Value
@@ -166,6 +271,24 @@ public extension TrioPumpManagerState {
         raw["pumpAddress"] = pumpAddress
         raw["variantId"] = variantId
         raw["lastSync"] = lastSync
+        raw["lastReconciliation"] = lastReconciliation
+        raw["doseRecordStart"] = doseRecordStart
+        raw["lastClockSync"] = lastClockSync
+        raw["peripheralIdentifier"] = peripheralIdentifier?.uuidString
+        raw["statusRefreshInterval"] = NSNumber(value: statusRefreshInterval)
+        if !commandedDoses.isEmpty {
+            raw["commandedDoses"] = commandedDoses.map { dose in
+                var entry: [String: Any] = [
+                    "identifier": dose.identifier,
+                    "startDate": dose.startDate,
+                    "requestedMilliunits": NSNumber(value: dose.requestedMilliunits),
+                    "deliveredMilliunits": NSNumber(value: dose.deliveredMilliunits),
+                    "automatic": dose.automatic
+                ]
+                entry["finishedDate"] = dose.finishedDate
+                return entry
+            }
+        }
         if let insulinType { raw["insulinType"] = insulinType.rawValue }
         if let reservoirCapacityMilliunits {
             raw["reservoirCapacityMilliunits"] = NSNumber(value: reservoirCapacityMilliunits)

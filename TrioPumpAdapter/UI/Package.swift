@@ -29,7 +29,7 @@ import PackageDescription
 let package = Package(
     name: "TrioPumpAdapterUI",
     defaultLocalization: "en",
-    platforms: [.iOS(.v17)],
+    platforms: [.iOS("17.6")],
     products: [
         .library(name: "TrioPumpAdapterUI", targets: ["TrioPumpAdapterUI"])
     ],

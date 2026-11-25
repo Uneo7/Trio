@@ -191,16 +191,13 @@ public enum PendoraPrompt: Identifiable, Equatable, Sendable {
             onPaired()
         case let .notAttempted(blocker):
             status = .failed(text(for: blocker), canRetry: false)
-        case .refused:
-            status = .failed(
-                String(localized: "The pump refused the new key. Nothing was sent.", bundle: .module, comment: "Pairing refused"),
-                canRetry: true
-            )
-        case .failed:
-            status = .failed(
-                String(localized: "The pump kept the key it had. Nothing was stored.", bundle: .module, comment: "Pairing failed"),
-                canRetry: true
-            )
+        case let .refused(reason):
+            status = .failed(text(for: reason), canRetry: true)
+        case let .failed(reason):
+            // The trace says where it stopped, which the reason alone does not.
+            let trace = (await pump.lastPairingTrace()).suffix(10).joined(separator: "\n")
+            let detail = trace.isEmpty ? "" : "\n\n" + trace
+            status = .failed(text(for: reason) + detail, canRetry: true)
         case .unresolved:
             // The pump may already hold the new key: never offer a one-tap retry.
             status = .failed(
@@ -220,6 +217,39 @@ public enum PendoraPrompt: Identifiable, Equatable, Sendable {
         link = nil
         prompt = nil
         status = .idle
+    }
+
+    private func text(for reason: Refusal) -> String {
+        switch reason {
+        case .notPaired:
+            return String(localized: "The pump would not start a key exchange. Wake its screen and keep it close.", bundle: .module, comment: "Pairing refusal")
+        case .unsupported:
+            return String(localized: "This pump has no key exchange to run.", bundle: .module, comment: "Pairing refusal")
+        case .busy:
+            return String(localized: "The pump is busy. Wait for it to finish and try again.", bundle: .module, comment: "Pairing refusal")
+        case .notBuilt:
+            return String(localized: "This build of Trio cannot pair a pump.", bundle: .module, comment: "Pairing refusal")
+        default:
+            return String(localized: "The pump would not take the key.", bundle: .module, comment: "Pairing refusal")
+        }
+    }
+
+    private func text(for reason: Failure) -> String {
+        switch reason {
+        case .keyRejected:
+            return String(localized: "The pump rejected this key. It is not the one it was provisioned with.", bundle: .module, comment: "Pairing failure")
+        case let .status(code):
+            return String(
+                format: String(localized: "The pump answered with error %@.", bundle: .module, comment: "Pairing failure, pump status code"),
+                String(format: "0x%02X", code)
+            )
+        case .disconnected:
+            return String(localized: "The pump disconnected during the exchange. Keep it close and try again.", bundle: .module, comment: "Pairing failure")
+        case .host:
+            return String(localized: "This phone could not complete the exchange.", bundle: .module, comment: "Pairing failure")
+        default:
+            return String(localized: "The exchange did not complete.", bundle: .module, comment: "Pairing failure")
+        }
     }
 
     private func text(for blocker: YpsoPairingBlocker) -> String {

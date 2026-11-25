@@ -13,6 +13,28 @@ import SwiftUI
 public struct YpsoSettingsView: View {
     @ObservedObject var viewModel: YpsoSettingsViewModel
 
+    private var refreshSection: some View {
+        Section {
+            Picker(
+                String(localized: "Check the pump every", bundle: .module),
+                selection: Binding(
+                    get: { viewModel.statusRefreshInterval },
+                    set: { viewModel.applyStatusRefreshInterval($0) }
+                )
+            ) {
+                ForEach(viewModel.statusRefreshChoices, id: \.self) { seconds in
+                    Text(Self.label(forSeconds: seconds)).tag(seconds)
+                }
+            }
+        }
+    }
+
+    private static func label(forSeconds seconds: TimeInterval) -> String {
+        seconds < 60
+            ? String(localized: "\(Int(seconds)) seconds", bundle: .module)
+            : String(localized: "\(Int(seconds / 60)) minutes", bundle: .module)
+    }
+
     public init(viewModel: YpsoSettingsViewModel) {
         self.viewModel = viewModel
     }
@@ -21,6 +43,7 @@ public struct YpsoSettingsView: View {
         List {
             if viewModel.isPaired {
                 statusSection
+                refreshSection
                 therapySection
                 alarmsSection
             } else {
@@ -37,7 +60,10 @@ public struct YpsoSettingsView: View {
             removalSection
         }
         .navigationTitle(viewModel.pumpName)
-        .onAppear { viewModel.start() }
+        .onAppear {
+            viewModel.start()
+            viewModel.loadStatusRefreshInterval()
+        }
         .onDisappear { viewModel.stop() }
         .confirmationDialog(
             Text("Remove this pump?", bundle: .module, comment: "Unpair confirmation title"),

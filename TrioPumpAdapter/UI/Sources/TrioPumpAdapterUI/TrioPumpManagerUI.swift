@@ -64,7 +64,10 @@ import YpsoKitUI
 // check at the boundary, and nothing is marked unchecked.
 extension TrioPumpManager: @preconcurrency PumpManagerUI {
     public static var onboardingImage: UIImage? { nil }
-    public var smallImage: UIImage? { nil }
+    /// The pump's own artwork, from the UI module that owns the asset. Trio
+    /// shows it on the pump screen and on the home status, so this one hook
+    /// covers both.
+    public var smallImage: UIImage? { YpsoArtwork.pumpPhoto }
 
     // MARK: - PumpStatusIndicator
 
@@ -72,7 +75,7 @@ extension TrioPumpManager: @preconcurrency PumpManagerUI {
     ///
     /// Every branch comes from `statusNotice`, which is in the adapter and is
     /// covered by its tests. Nothing is decided here.
-    public var pumpStatusHighlight: DeviceStatusHighlight? {
+    public var pumpStatusHighlight: PumpStatusHighlight? {
         switch statusNotice {
         case let .notPaired(message):
             return PumpStatusHighlight(
@@ -88,6 +91,15 @@ extension TrioPumpManager: @preconcurrency PumpManagerUI {
                 ),
                 imageName: "exclamationmark.circle.fill",
                 state: .critical
+            )
+        case .suspended:
+            return PumpStatusHighlight(
+                localizedMessage: String(
+                    localized: "Insulin Suspended",
+                    comment: "Status highlight while the pump is stopped"
+                ),
+                imageName: "pause.circle.fill",
+                state: .warning
             )
         case .readOnly:
             return PumpStatusHighlight(
@@ -299,8 +311,10 @@ public final class TrioPumpUICoordinator: UINavigationController, @preconcurrenc
             completionDelegate?.completionNotifyingDidComplete(self)
             return
         }
-        pumpManager.notifyDelegateOfDeactivation {
-            DispatchQueue.main.async { [weak self] in
+        // This LoopKit has no deactivation callback; stopping delivery is the
+        // whole of it, and the app drops the manager when we complete.
+        pumpManager.prepareForDeactivation { [weak self] _ in
+            DispatchQueue.main.async {
                 guard let self else { return }
                 self.pumpManager = nil
                 self.completionDelegate?.completionNotifyingDidComplete(self)

@@ -1,5 +1,6 @@
 import SwiftUI
 import Swinject
+import YpsoKitUI
 
 extension PumpConfig {
     struct RootView: BaseView {
@@ -44,6 +45,16 @@ extension PumpConfig {
                                 .frame(maxWidth: .infinity, minHeight: 50, alignment: .center)
                                 .font(.title2)
                             }.padding()
+
+                            if let syncing = state.historySync {
+                                HStack(spacing: 8) {
+                                    ProgressView()
+                                    Text(syncing)
+                                }
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .padding(.bottom)
+                            }
                         } else {
                             VStack {
                                 Button {
@@ -96,6 +107,7 @@ extension PumpConfig {
             .onAppear(perform: configureView)
             .navigationBarTitleDisplayMode(.automatic)
             .navigationTitle("Insulin Pump")
+            .pendoraDrawer(state.handover)
             .sheet(isPresented: $state.setupPump) {
                 if let pumpManager = state.provider.apsManager.pumpManager {
                     PumpSettingsView(

@@ -106,7 +106,9 @@ public struct YpsoPairingReadiness: Sendable, Equatable {
     public var blockers: [YpsoPairingBlocker] {
         var blockers: [YpsoPairingBlocker] = []
         if !hasSelectedPump { blockers.append(.noPumpSelected) }
-        if !hasPairingRecord { blockers.append(.noPairingRecord) }
+        // A missing pairing record is not a blocker: the driver bootstraps a
+        // first pairing from the address alone, deriving the serial and the
+        // app password. Refusing here would stop the one case it exists for.
         switch serverKey {
         case .present: break
         case .absent: blockers.append(.noServerKey)

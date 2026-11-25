@@ -30,6 +30,7 @@ import TrioPumpAdapter
 // the adapter its ability to be tested with plain `swift test`.
 import TrioPumpAdapterUI
 import UIKit
+import YpsoKitUI
 
 /// Single source of truth for every CGM and pump Trio can pair with.
 ///
@@ -103,6 +104,11 @@ enum DeviceIcon: Hashable {
     /// Asset in Trio's own catalog.
     case trio(asset: String)
 
+    /// Asset in a Swift package's resource bundle. A package built as a
+    /// static library has no bundle identifier to look up, so the bundle
+    /// itself is named.
+    case packageBundle(bundle: Bundle, asset: String)
+
     /// No artwork available; the row falls back to its category glyph.
     case none
 
@@ -113,6 +119,8 @@ enum DeviceIcon: Hashable {
             return UIImage(named: asset, in: managerBundle, compatibleWith: nil)
         case let .uiBundle(identifier, asset):
             guard let bundle = Bundle(identifier: identifier) else { return nil }
+            return UIImage(named: asset, in: bundle, compatibleWith: nil)
+        case let .packageBundle(bundle, asset):
             return UIImage(named: asset, in: bundle, compatibleWith: nil)
         case let .trio(asset):
             return UIImage(named: asset)
@@ -469,9 +477,11 @@ extension DeviceCatalog {
         // cannot bolus never tells a user it can — and a build that can never tells them it cannot.
         PumpCatalogEntry(
             TrioPumpManager.self,
+            id: TrioPumpManager.pluginIdentifier,
             manufacturer: .ypsomed,
             name: "YpsoPump",
             supportedModels: [ypsoPumpSubtitle],
+            icon: .packageBundle(bundle: YpsoArtwork.bundle, asset: "YpsoPumpPhoto"),
             basalCapability: BasalRateCapability(supportedRates: TrioPumpManager.onboardingSupportedBasalRates),
             reportsRewindEvents: true
         ),

@@ -17,6 +17,7 @@ enum OSLogCapture {
         "Omni": ["com.loopkit.OmnipodKit", "OmnipodKitPlugin", "com.ps2.rileylink"],
         "Minimed500": ["com.loopkit.MinimedKit", "com.randallknutson.OmniBLE", "com.ps2.rileylink"],
         "Dana": ["com.randallknutson.DanaKit"],
+        "OpenSourceAidPump": ["org.opensourceaid.pumphost"],
         "Medtrum": ["org.nightscout.MedtrumKit"],
         "EversenseKit": ["org.nightscout.EversenseKit"],
         "AccuChek": ["com.bastiaanv.AccuChekKit"],

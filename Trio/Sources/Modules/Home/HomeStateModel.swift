@@ -14,6 +14,7 @@ import Observation
 import SwiftDate
 import SwiftUI
 import SyaiKit
+import TrioPumpAdapter
 
 extension Home {
     @Observable final class StateModel: BaseStateModel<Provider> {
@@ -126,6 +127,10 @@ extension Home {
         var isOverrideCancelled: Bool = false
         var preprocessedData: [(id: UUID, forecast: Forecast, forecastValue: ForecastValue)] = []
         var pumpStatusHighlightMessage: String?
+        /// Set while the pump's history is being read. A first sync on a pump
+        /// in service takes minutes, and a screen that says nothing in the
+        /// meantime looks broken.
+        var historySyncMessage: String?
         var pumpStatusBadgeImage: UIImage?
         var pumpStatusBadgeColor: Color?
         var tidepoolLoginRequired = false
@@ -570,6 +575,7 @@ extension Home {
                 DispatchQueue.main.async { [weak self] in
                     guard let self else { return }
                     self.timerDate = Date()
+                    self.refreshHistorySync()
                     // pump status is not observable; a status-only change writes no event
                     if self.manualTempBasal != self.apsManager.isManualTempBasal {
                         self.manualTempBasal = self.apsManager.isManualTempBasal
@@ -812,6 +818,23 @@ extension Home {
 
         /// Display the eventual status message provided by the manager of the pump
         /// Only display if state is warning or critical message else return nil
+        func refreshHistorySync() {
+            guard let pump = provider.deviceManager.pumpManager as? TrioPumpManager else {
+                historySyncMessage = nil
+                return
+            }
+            Task { @MainActor [weak self] in
+                guard let sync = await pump.historySync() else {
+                    self?.historySyncMessage = nil
+                    return
+                }
+                let minutes = Int(Date().timeIntervalSince(sync.startedAt) / 60)
+                self?.historySyncMessage = minutes < 1
+                    ? String(localized: "Reading history…")
+                    : String(localized: "Reading history, \(minutes) min")
+            }
+        }
+
         func displayPumpStatusHighlightMessage(_ didDeactivate: Bool = false) {
             DispatchQueue.main.async { [weak self] in
                 guard let self = self else { return }

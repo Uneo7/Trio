@@ -28,6 +28,12 @@ public final class UnlinkedYpsoPump: YpsoPumpUIDriver, Sendable {
     public func stopDiscovery() async { await environment.stopDiscovery() }
     public func select(_ pump: DiscoveredPump) async throws { try await environment.select(pump) }
     /// No manager, so nothing to record it on.
+    public var statusRefreshInterval: TimeInterval { get async { 10 } }
+    public func setStatusRefreshInterval(_: TimeInterval) async {}
+    public var statusRefreshChoices: [TimeInterval] { [5, 10, 30, 60, 300] }
+
+    public func lastPairingTrace() async -> [String] { [] }
+
     public func adopt(address _: Data, serial _: String) async throws {
         throw TrioPumpAdapterError.driverNotLinked
     }

@@ -34,11 +34,21 @@ public extension TrioPumpManager {
     /// testable without one. `TrioPumpAdapterUI` turns it into a highlight and
     /// does nothing else with it.
     var statusNotice: TrioPumpStatusNotice {
-        let (pairing, uncertain, capability) = lock.withLock {
-            (pairingState, cachedStatus.deliveryIsUncertain, capability)
+        let (pairing, uncertain, capability, suspended) = lock.withLock {
+            (
+                pairingState,
+                cachedStatus.deliveryIsUncertain,
+                capability,
+                cachedStatus.basalDeliveryState?.isSuspended ?? false
+            )
         }
         if !pairing.isPaired { return .notPaired(pairing.localizedDescription) }
         if uncertain { return .deliveryUncertain }
+        // A stopped pump delivers nothing at all, basal included. It is the
+        // pump's own state rather than a fault, but it is the single most
+        // important thing a status surface can say: until it is cleared, no
+        // insulin is being given and nothing Loop decides will be enacted.
+        if suspended { return .suspended }
         if !capability.canDeliver { return .readOnly }
         return .none
     }
@@ -57,6 +67,8 @@ public enum TrioPumpStatusNotice: Sendable, Equatable {
     case notPaired(String)
     /// An `Outcome.unknown` is latched. Nothing will be resent.
     case deliveryUncertain
+    /// The pump is stopped. No insulin is being delivered, basal included.
+    case suspended
     /// This build of the bindings has no `delivery` feature: status and
     /// history work, and nothing can be commanded.
     case readOnly

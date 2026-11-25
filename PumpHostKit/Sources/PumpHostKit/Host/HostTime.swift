@@ -36,6 +36,21 @@ public struct UTCTime: Hashable, Comparable, Sendable {
 public protocol HostClock: Sendable {
     var now: MonotonicTime { get }
     var wallClock: UTCTime { get }
+
+    /// Wait until host time reaches `deadline`.
+    ///
+    /// A driver that has to line up with the clock — setting a pump's time on
+    /// a second boundary is the plain case — asks the host to wait rather
+    /// than busy-polling. On virtual time this jumps; on real time it sleeps.
+    func sleep(until deadline: MonotonicTime) async
+}
+
+public extension HostClock {
+    func sleep(until deadline: MonotonicTime) async {
+        let delta = Int64(deadline.milliseconds) - Int64(now.milliseconds)
+        guard delta > 0 else { return }
+        try? await Task.sleep(nanoseconds: UInt64(delta) * 1_000_000)
+    }
 }
 
 public struct SystemClock: HostClock {

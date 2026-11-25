@@ -5,6 +5,7 @@ import LoopKitUI
 import SwiftDate
 import SwiftUI
 import TrioPumpAdapter
+import YpsoKitUI
 
 extension PumpConfig {
     final class StateModel: BaseStateModel<Provider> {
@@ -20,7 +21,20 @@ extension PumpConfig {
         /// held by the intake, unrendered, until the driver's flow claims it.
         @Published var waitingLink: PumpLinkKind?
 
+        /// The hand-over drawer, when a server-key link raised one.
+        @Published var handover: PendoraHandoverViewModel?
+
+        /// Set while the pump's history is being walked. A first sync reads
+        /// the pump's whole record and takes minutes, so the screen says so
+        /// rather than looking stalled.
+        @Published var historySync: String?
+
         override func subscribe() {
+            Timer.publish(every: 3, on: .main, in: .common)
+                .autoconnect()
+                .sink { [weak self] _ in self?.refreshHistorySync() }
+                .store(in: &lifetime)
+
             // A pairing or key link that arrived from outside the app. It is
             // for this pump and no other, so it opens that driver's own flow
             // rather than the device picker — which would ask the user to add
@@ -83,7 +97,25 @@ extension PumpConfig {
         /// The link is not touched here. The flow claims it from the intake
         /// as it appears, and spends it through the one import path.
         func openYpsoFlowForWaitingLink() {
-            guard waitingLink != nil, !setupPump else { return }
+            guard let kind = waitingLink, !setupPump else { return }
+
+            // A hand-over is one drawer, not a setup flow inside a sheet: the
+            // bundle names the pump, so there is nothing to scan for or choose.
+            if kind == .serverKey {
+                let pump = provider.apsManager.pumpManager as? TrioPumpManager
+                    ?? TrioPumpManager(rawState: [:])
+                guard let pump, let url = pumpSessionIntake.claimWaitingLink() else { return }
+                Task { @MainActor in
+                    let model = PendoraHandoverViewModel(pump: pump) { [weak self] in
+                        // A pump the app had not configured yet is only
+                        // Trio's once the pairing succeeded.
+                        self?.adopt(pump)
+                    }
+                    model.accept(link: url)
+                    self.handover = model
+                }
+                return
+            }
 
             if let configured = provider.apsManager.pumpManager {
                 guard configured.pluginIdentifier == TrioPumpManager.pluginIdentifier else { return }
@@ -94,6 +126,34 @@ extension PumpConfig {
             guard let entry = DeviceCatalog.pumpEntry(id: TrioPumpManager.pluginIdentifier) else { return }
             addPump(entry)
         }
+    }
+}
+
+extension PumpConfig.StateModel {
+    /// What to show while the pump's history is being read.
+    func refreshHistorySync() {
+        guard let pump = provider.apsManager.pumpManager as? TrioPumpManager else {
+            historySync = nil
+            return
+        }
+        Task { @MainActor [weak self] in
+            guard let sync = await pump.historySync() else {
+                self?.historySync = nil
+                return
+            }
+            let minutes = Int(Date().timeIntervalSince(sync.startedAt) / 60)
+            self?.historySync = minutes < 1
+                ? String(localized: "Reading the pump's history…")
+                : String(localized: "Reading the pump's history — \(minutes) min")
+        }
+    }
+
+    /// Hand a freshly paired pump to the app, unless it is already the one
+    /// configured. The insulin curve follows the pump, as it does after any
+    /// other onboarding.
+    @MainActor func adopt(_ pump: TrioPumpManager) {
+        guard provider.apsManager.pumpManager !== pump else { return }
+        pumpManagerOnboarding(didCreatePumpManager: pump)
     }
 }
 

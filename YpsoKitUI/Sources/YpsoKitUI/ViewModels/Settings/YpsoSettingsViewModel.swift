@@ -42,6 +42,22 @@ import SwiftUI
 
     public var isPaired: Bool { snapshot.isPaired }
 
+    /// How often the pump is polled for its status, in seconds.
+    @Published public var statusRefreshInterval: TimeInterval = 10
+    public var statusRefreshChoices: [TimeInterval] { pump.statusRefreshChoices }
+
+    public func loadStatusRefreshInterval() {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            self.statusRefreshInterval = await self.pump.statusRefreshInterval
+        }
+    }
+
+    public func applyStatusRefreshInterval(_ seconds: TimeInterval) {
+        statusRefreshInterval = seconds
+        Task { [pump] in await pump.setStatusRefreshInterval(seconds) }
+    }
+
     /// What to say when there is no pairing. Said plainly, in one line, in
     /// place of a screen of empty rows.
     public var unpairedStatement: String {

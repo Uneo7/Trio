@@ -48,6 +48,12 @@ public actor PumpHostSession {
     public let capability: DeliveryCapability
 
     private let host: PumpHost
+    /// The transport the host runs on, when this session built its own.
+    ///
+    /// The app needs it to bind the driver's address to a scanned peripheral;
+    /// a session handed services by a test has nothing to offer here.
+    public var bluetooth: CoreBluetoothTransport? { services?.ble as? CoreBluetoothTransport }
+
     /// The services the host runs against, when this session built them.
     ///
     /// The engine is never reached through these — it is reached through
@@ -56,6 +62,19 @@ public actor PumpHostSession {
     /// `Slot.session` when a pairing is removed.
     private let services: HostServices?
     private var observer: (@Sendable ([Event]) -> Void)?
+
+    /// Every event drained from the host, in order.
+    ///
+    /// Session-level, not per command, because `emergencyStop` runs *beside*
+    /// whatever is delivering — that is the whole point of it. A per-command
+    /// buffer let one command's drain swallow the other's `finished` event,
+    /// and a stop that cannot find its own outcome reports a failure for a
+    /// cancellation that worked. Each command reads the window that opened
+    /// when it started, and picks out its own id.
+    private var seen: [Event] = []
+    /// How many commands are running. The log is only trimmed at rest, so a
+    /// window cannot be cut from under a command still reading it.
+    private var running = 0
 
     // The FIFO gate. `busy` is held for the whole of one command.
     private var busy = false
@@ -154,6 +173,12 @@ public actor PumpHostSession {
         await host.violations
     }
 
+    /// The last few actions the engine asked for, as the host recorded them.
+    /// Redacted by construction: UUIDs and byte counts, never payloads.
+    public func transcriptTail(_ count: Int = 8) async -> [String] {
+        Array(await host.transcript.suffix(count))
+    }
+
     // MARK: - Submitting
 
     /// Submit one command and wait for the engine to settle.
@@ -198,11 +223,23 @@ public actor PumpHostSession {
     /// never queued. It is the one call that may interleave with a running
     /// command, and the engine is written to expect exactly that.
     public func emergencyStop() async -> CommandRun {
+        let window = openWindow()
         var id: UInt32?
         var thrown: Error?
         do { id = try await host.emergencyStop() } catch { thrown = error }
-        let events = await takeNewEvents()
-        publish(events)
+
+        // The stop may have been left for a running loop to drain, so its
+        // outcome arrives on that loop's schedule, not on this call's. Wait
+        // for it rather than declare a failure the moment it is not there.
+        if thrown == nil, let id {
+            for _ in 0 ..< 150 {
+                await drainOnce()
+                if outcome(for: id, in: Array(seen[min(window, seen.count)...])) != nil { break }
+                try? await Task.sleep(nanoseconds: 100_000_000)
+            }
+        }
+        await drainOnce()
+        let events = closeWindow(from: window)
 
         if let thrown {
             return CommandRun(id: id, result: violationResult(thrown, mustNotRepeat: false), events: events)
@@ -225,6 +262,11 @@ public actor PumpHostSession {
     public func noteLinkLost() async {
         try? await host.noteLinkLost()
         await publishNewEvents()
+    }
+
+    /// How far the command in flight has got. Nil when nothing is running.
+    public func progress() async -> PumpHost.Progress? {
+        await host.progress
     }
 
     public func noteWallClock() async {
@@ -268,11 +310,28 @@ public actor PumpHostSession {
         }
 
         // 3. Submit, and run until the engine settles.
+        //
+        // A delivering command runs for as long as the pump delivers, so the
+        // events it produces on the way — the progress of a bolus above all —
+        // are useless if they only arrive at the end. They are drained and
+        // published while the command is still running, into a buffer that is
+        // also what the outcome is read from afterwards: an event is taken
+        // from the host exactly once and is never both streamed and counted
+        // again.
+        let window = openWindow()
+        let drain = Task {
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 150_000_000)
+                await self.drainOnce()
+            }
+        }
+
         var id: UInt32?
         var thrown: Error?
         do { id = try await host.submit(command) } catch { thrown = error }
-        let events = await takeNewEvents()
-        publish(events)
+        drain.cancel()
+        await drainOnce()
+        let events = closeWindow(from: window)
 
         if let thrown {
             return CommandRun(
@@ -334,6 +393,30 @@ public actor PumpHostSession {
     /// events this session then never sees.
     private func takeNewEvents() async -> [Event] {
         await host.drainEvents()
+    }
+
+    /// Where this command's window starts in `seen`.
+    private func openWindow() -> Int {
+        running += 1
+        return seen.count
+    }
+
+    /// Everything reported since the window opened. A stop that ran beside a
+    /// delivery sees the delivery's events too, which is what lets it read
+    /// what came out before it stopped.
+    private func closeWindow(from start: Int) -> [Event] {
+        running = max(0, running - 1)
+        let events = start < seen.count ? Array(seen[start...]) : []
+        if running == 0, seen.count > 500 { seen.removeAll() }
+        return events
+    }
+
+    /// Take what the host has, record it, and publish it as it happens.
+    private func drainOnce() async {
+        let batch = await host.drainEvents()
+        guard !batch.isEmpty else { return }
+        seen.append(contentsOf: batch)
+        publish(batch)
     }
 
     @discardableResult private func takeAndPublish() async -> [Event] {

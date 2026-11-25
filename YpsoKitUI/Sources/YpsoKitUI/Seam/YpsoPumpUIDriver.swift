@@ -191,6 +191,19 @@ public protocol YpsoPumpUIDriver: AnyObject, Sendable {
     /// attempt — see `YpsoPairingResult`.
     func pairPump() async -> YpsoPairingResult
 
+    /// Where the last failed pairing stopped. Redacted by construction:
+    /// UUIDs and byte counts, never payloads. Empty when nothing failed.
+    func lastPairingTrace() async -> [String]
+
+    /// How often the pump's status is re-read, and the choices offered.
+    ///
+    /// The driver polls rather than subscribing, so this is what decides how
+    /// quickly a suspension, a cartridge change or a bolus started on the
+    /// pump becomes visible — and what it costs in battery.
+    var statusRefreshInterval: TimeInterval { get async }
+    func setStatusRefreshInterval(_ seconds: TimeInterval) async
+    var statusRefreshChoices: [TimeInterval] { get }
+
     // MARK: Settings
 
     /// Everything the settings screen shows, now.

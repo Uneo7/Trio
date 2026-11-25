@@ -705,6 +705,52 @@ public final class CoreBluetoothTransport: NSObject, BleTransport, @unchecked Se
         }
     }
 
+    /// Peripherals iOS already holds a connection to, as advertisements.
+    ///
+    /// A bonded device that something else on the phone is still connected to
+    /// does not advertise, so no amount of scanning will find it. This is the
+    /// only way to see it: CoreBluetooth hands back the live peripherals for
+    /// a set of services, and `peripheral.name` carries what the advertised
+    /// name carried. Each one is recorded exactly as a scan result would be,
+    /// so the caller can put it to the driver and bind the answer.
+    public func connected(withServices services: [Uuid]) -> [Advertisement] {
+        let uuids = services.map { CBUUID(string: $0.uuidString) }
+        return queue.sync {
+            central.retrieveConnectedPeripherals(withServices: uuids).map { peripheral in
+                seenPeripherals[peripheral.identifier] = peripheral
+                let advertisement = Self.advertisement(from: peripheral, [:])
+                knownPeripherals[advertisement.address] = peripheral.identifier
+                return advertisement
+            }
+        }
+    }
+
+    /// Whether a connect to `address` has a peripheral to aim at.
+    public func knows(_ address: Address) -> Bool {
+        queue.sync { knownPeripherals[address] != nil }
+    }
+
+    /// Say that a driver-space address names the peripheral an advertisement
+    /// came from.
+    ///
+    /// CoreBluetooth hides the MAC, so this transport invents an address from
+    /// the per-app identifier. A driver that addresses its device by its real
+    /// hardware address — many must, because the address is part of what they
+    /// authenticate with — then names something no scan here can resolve. The
+    /// app is the only layer that can recognise its own device in a scan, so
+    /// it says here that the two addresses are one peripheral.
+    ///
+    /// Returns false when `advertised` is itself unknown, so a caller that
+    /// bound nothing can say so instead of failing later at connect time.
+    @discardableResult
+    public func bind(_ address: Address, toAdvertised advertised: Address) -> Bool {
+        queue.sync {
+            guard let identifier = knownPeripherals[advertised] else { return false }
+            knownPeripherals[address] = identifier
+            return true
+        }
+    }
+
     /// The peripheral for `address`, always by its stored identifier.
     ///
     /// This is what lets a bond survive. iOS keeps the bond against the

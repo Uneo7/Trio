@@ -46,7 +46,9 @@ extension TrioPumpManager: YpsoPumpUIDriver {
     public func select(_ pump: DiscoveredPump) async throws {
         try await setupEnvironment.select(pump)
         store {
-            $0.pumpAddress = pump.advertisement.address
+            // The driver's own address when it derives one: that is what a
+            // pairing record holds, and what a later scan will match.
+            $0.pumpAddress = pump.match.address ?? pump.advertisement.address
             $0.variantId = pump.match.variant.id
         }
     }
@@ -174,6 +176,12 @@ extension TrioPumpManager: YpsoPumpUIDriver {
     /// Nothing here retries, and nothing here turns an `Outcome.unknown` into
     /// a second attempt.
     public func pairPump() async -> YpsoPairingResult {
+        // Pairing runs on a manager the app has not started yet, so the
+        // transcript would otherwise miss the one exchange worth logging.
+        Self.deviceLogSink = { [weak self] line in self?.log(level: 1, line: line) }
+        // The pairing record holds an address CoreBluetooth cannot reach on
+        // its own. Tie it to a scanned peripheral first.
+        await bindPumpAddress()
         let readiness = await pairingReadiness()
         if let blocker = readiness.blockers.first { return .notAttempted(blocker) }
         guard
@@ -200,6 +208,21 @@ extension TrioPumpManager: YpsoPumpUIDriver {
     /// gone to `.keyRejected`, and a latch left over from an earlier import or
     /// unpair would hide that. So the latch is released and the engine is
     /// re-read.
+    /// Where the last failed pairing stopped, for a screen to show. Redacted
+    /// by construction: UUIDs and byte counts, never payloads.
+    @MainActor public internal(set) static var lastPairingTrace: [String] = []
+
+    public var statusRefreshInterval: TimeInterval { get async { pollInterval } }
+
+    public func setStatusRefreshInterval(_ seconds: TimeInterval) async {
+        pollInterval = seconds
+        startPolling()
+    }
+
+    public var statusRefreshChoices: [TimeInterval] { Self.statusRefreshChoices }
+
+    public func lastPairingTrace() async -> [String] { await MainActor.run { Self.lastPairingTrace } }
+
     private func settle(_ result: CommandResult) async -> YpsoPairingResult {
         switch result {
         case .completed,
@@ -213,6 +236,8 @@ extension TrioPumpManager: YpsoPumpUIDriver {
 
         case let .failed(failure):
             await adoptEngineState()
+            let trace = await session.transcriptTail(16)
+            await MainActor.run { Self.lastPairingTrace = trace }
             return .failed(failure)
 
         case .uncertain:

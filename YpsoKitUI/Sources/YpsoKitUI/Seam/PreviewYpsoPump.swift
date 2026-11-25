@@ -145,6 +145,12 @@ public final class PreviewYpsoPump: YpsoPumpUIDriver, @unchecked Sendable {
 
     /// Answers whatever it was built with, and counts the attempts — which is
     /// how a test says "this was not retried" rather than hoping it was not.
+    public var statusRefreshInterval: TimeInterval { get async { 10 } }
+    public func setStatusRefreshInterval(_: TimeInterval) async {}
+    public var statusRefreshChoices: [TimeInterval] { [5, 10, 30, 60, 300] }
+
+    public func lastPairingTrace() async -> [String] { [] }
+
     public func pairPump() async -> YpsoPairingResult {
         recorder.record()
         return pairResult
@@ -335,7 +341,7 @@ public extension PreviewYpsoPump {
     static func discovered(name: String?, address: [UInt8], rssi: Int8 = -62) -> DiscoveredPump {
         DiscoveredPump(
             advertisement: advertisement(name: name, address: address, rssi: rssi),
-            match: DriverMatch(driverId: "ypso", variant: variantFixture)
+            match: DriverMatch(driverId: "ypso", variant: variantFixture, address: Data(address))
         )
     }
 

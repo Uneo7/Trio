@@ -459,7 +459,11 @@ extension Home.RootView {
         /// ensure that state.lastPumpBolus has a value, i.e. there is a last bolus done by the pump and not an external bolus
         /// - TRUE:  show the pump bolus
         /// - FALSE:  do not show a progress bar at all
-        if let bolusTotal = state.lastPumpBolus?.bolus?.amount {
+        // The total is what was programmed, not what has come out so far.
+        // `amount` is the delivered figure, and it starts at zero — reading
+        // the total from it leaves "0 U of 0 U" on screen for the whole of a
+        // bolus, which is precisely when the number matters.
+        if let bolusTotal = (state.lastPumpBolus?.bolus?.programmedAmount ?? state.lastPumpBolus?.bolus?.amount) as Decimal? {
             let bolusFraction = progress * (bolusTotal as Decimal)
             let bolusString =
                 (bolusProgressFormatter.string(from: bolusFraction as NSNumber) ?? "0")

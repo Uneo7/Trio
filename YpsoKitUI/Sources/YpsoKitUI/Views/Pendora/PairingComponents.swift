@@ -1,4 +1,23 @@
 import SwiftUI
+#if canImport(UIKit)
+    import UIKit
+#endif
+
+/// The pump artwork, for the places that cannot take a SwiftUI view.
+///
+/// One asset, one accessor: `smallImage` on the pump manager and the device
+/// picker's row both come from here, so a build cannot show two different
+/// pumps for the same device.
+public enum YpsoArtwork {
+    /// This module's resource bundle, for a caller that loads the asset itself.
+    public static var bundle: Bundle { .module }
+
+    #if canImport(UIKit)
+        public static var pumpPhoto: UIImage? {
+            UIImage(named: "YpsoPumpPhoto", in: .module, compatibleWith: nil)
+        }
+    #endif
+}
 
 /// The real YpsoPump on transparency (asset `YpsoPumpPhoto`, this module's bundle).
 public struct YpsoPumpPhoto: View {
@@ -114,16 +133,16 @@ struct SetupStepList: View {
         [
             Step(
                 state: .done,
-                label: String(localized: "Take the key", bundle: .module, comment: "Pairing step")
+                label: String(localized: "Read the transfer", bundle: .module, comment: "Pairing step")
             ),
             Step(
                 state: failed ? .failed : .active,
-                label: String(localized: "Confirm on the pump", bundle: .module, comment: "Pairing step"),
-                hint: String(localized: "If the pump shows a code, enter it on the pump.", bundle: .module, comment: "Pairing step hint")
+                label: String(localized: "Hand the key to the pump", bundle: .module, comment: "Pairing step"),
+                hint: String(localized: "Keep the pump close and its screen awake.", bundle: .module, comment: "Pairing step hint")
             ),
             Step(
                 state: .pending,
-                label: String(localized: "Secure the key", bundle: .module, comment: "Pairing step")
+                label: String(localized: "Save the pairing", bundle: .module, comment: "Pairing step")
             )
         ]
     }

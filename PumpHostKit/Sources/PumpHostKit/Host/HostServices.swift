@@ -56,13 +56,22 @@ public struct HostServices: Sendable {
     public let store: any SecureStore
     public let crypto: any CryptoProvider
     public let clock: any HostClock
+    /// Where the host writes its transcript, line by line, as it runs.
+    ///
+    /// Generic on purpose: the host knows nothing about the app's logging. An
+    /// app that wants these lines in its own log passes a sink; the default
+    /// drops them. Lines are redacted at the source — UUIDs, byte counts and
+    /// status codes, never payloads or key material.
+    public let log: @Sendable (String) -> Void
 
     public init(
         ble: any BleTransport,
         store: any SecureStore,
         crypto: any CryptoProvider,
-        clock: any HostClock = SystemClock()
+        clock: any HostClock = SystemClock(),
+        log: @escaping @Sendable (String) -> Void = { _ in }
     ) {
+        self.log = log
         self.ble = ble
         self.store = store
         self.crypto = crypto

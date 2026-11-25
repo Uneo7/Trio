@@ -8,6 +8,9 @@ struct PumpView: View {
     let activatedAtDate: Date?
     let timerDate: Date
     let pumpStatusHighlightMessage: String?
+    /// Shown while the pump's history is being read. Not a warning, so it
+    /// sits beside the pump's numbers rather than replacing them.
+    var historySyncMessage: String? = nil
     let battery: [OpenAPS_Battery]
     @Environment(\.colorScheme) var colorScheme
 
@@ -39,6 +42,16 @@ struct PumpView: View {
             }.frame(width: 100)
         } else {
             VStack(alignment: .leading, spacing: 20) {
+                if let historySyncMessage {
+                    HStack(spacing: 4) {
+                        ProgressView().controlSize(.mini)
+                        Text(historySyncMessage)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: 100, alignment: .leading)
+                }
                 if reservoir == nil && battery.isEmpty {
                     VStack(alignment: .center, spacing: 12) {
                         HStack {
