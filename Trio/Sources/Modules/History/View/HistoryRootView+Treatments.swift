@@ -50,7 +50,12 @@ extension History.RootView {
 
     @ViewBuilder func treatmentView(_ item: PumpEventStored) -> some View {
         HStack {
-            if let bolus = item.bolus, let amount = bolus.amount {
+            // `amount` is what has come out so far, and it is zero until the
+            // dose settles. A bolus still running would otherwise read as a
+            // bolus of nothing, then change under the reader a minute later.
+            if let bolus = item.bolus,
+               let amount = item.isMutable ? bolus.programmedAmount ?? bolus.amount : bolus.amount
+            {
                 Image(systemName: "circle.fill").foregroundColor(Color.insulin)
                     .accessibilityHidden(true)
                 Text(bolus.isSMB ? "SMB" : item.type ?? "Bolus")
@@ -73,9 +78,21 @@ extension History.RootView {
                         )
                 }
             } else if let tempBasal = item.tempBasal, let rate = tempBasal.rate {
-                Image(systemName: "circle.fill").foregroundColor(Color.insulin.opacity(0.4))
+                // A temp basal at zero is a suspension of basal delivery, not
+                // a rate. On a pump whose temp basal is delivered as an
+                // extended bolus it is also the vehicle for one — the
+                // scheduled rate is switched off so the bolus can replace it —
+                // and reading "Temp Basal 0 U/hr" beside the rate that
+                // replaced it says the opposite of what happened.
+                let suspendsBasal = rate == 0 && !tempBasal.isScheduledBasal
+                Image(systemName: suspendsBasal ? "pause.circle.fill" : "circle.fill")
+                    .foregroundColor(Color.insulin.opacity(0.4))
                 Text(
-                    tempBasal
+                    suspendsBasal ? String(
+                        localized: "Basal Suspended",
+                        comment: "Treatment label in history for a temp basal of zero"
+                    ) :
+                        tempBasal
                         .isScheduledBasal ? String(
                             localized: "Basal",
                             comment: "Treatment label in history for scheduled basal"
@@ -86,11 +103,13 @@ extension History.RootView {
                         )
                 )
                 .accessibilityHidden(true)
-                Text(
-                    (Formatter.decimalFormatterWithThreeFractionDigits.string(from: rate) ?? "0") +
-                        String(localized: " U/hr", comment: "Unit insulin per hour")
-                )
-                .foregroundColor(.secondary)
+                if !suspendsBasal {
+                    Text(
+                        (Formatter.decimalFormatterWithThreeFractionDigits.string(from: rate) ?? "0") +
+                            String(localized: " U/hr", comment: "Unit insulin per hour")
+                    )
+                    .foregroundColor(.secondary)
+                }
                 if tempBasal.duration > 0 {
                     let duration = Duration.seconds(Int(tempBasal.duration) * 60)
                     Text(duration.formattedTimeSpan()).foregroundColor(.secondary)

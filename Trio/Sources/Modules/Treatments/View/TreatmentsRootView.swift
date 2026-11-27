@@ -613,7 +613,12 @@ extension Treatments {
         /// xmark.app cancel, gradient progress bar overlaid at the bottom.
         @ViewBuilder private var bolusInProgressView: some View {
             let progress = state.bolusProgress ?? 0
-            let bolusTotal = state.lastPumpBolus?.bolus?.amount as Decimal?
+            // The total is what was programmed; `amount` is what has come out
+            // so far and starts at zero. See `HomeRootView+BottomControls`.
+            let bolusTotal = (
+                state.lastPumpBolus?.bolus?.programmedAmount
+                    ?? state.lastPumpBolus?.bolus?.amount
+            ) as Decimal?
             let bolusFraction = (bolusTotal ?? 0) * progress
             let bolusString: String = {
                 guard let bolusTotal = bolusTotal else { return String(localized: "Bolus In Progress...") }

@@ -14,7 +14,15 @@ struct InsulinView: ChartContent {
 
     private func drawBoluses() -> some ChartContent {
         ForEach(insulinData) { insulin in
-            let amount = insulin.bolus?.amount ?? 0 as NSDecimalNumber
+            // A dose still running has delivered nothing yet, and the guard
+            // below drops anything at zero — so a bolus would be missing from
+            // the chart for as long as it takes to give it, which is exactly
+            // when someone looks for it.
+            let amount = (
+                insulin.isMutable
+                    ? insulin.bolus?.programmedAmount ?? insulin.bolus?.amount
+                    : insulin.bolus?.amount
+            ) ?? 0 as NSDecimalNumber
             let bolusDate = insulin.timestamp ?? Date()
 
             if amount != 0, let glucose = MainChartHelper.timeToNearestGlucose(

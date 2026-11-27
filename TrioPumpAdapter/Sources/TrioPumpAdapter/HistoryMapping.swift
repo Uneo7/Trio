@@ -70,6 +70,13 @@ public enum HistoryMapping {
 
         switch entry.event {
         case let .bolus(kind, requestedMilliunits, deliveredMilliunits, seconds, automatic, inProgress):
+            // Priming fills the tubing and the cannula. It leaves the
+            // cartridge but never the person, so it is recorded as the event
+            // it is and carries no dose — counting it as a bolus would put
+            // insulin into IOB that nobody received.
+            if kind == .priming {
+                return NewPumpEvent(date: at, dose: nil, raw: raw, title: "Prime", type: .prime)
+            }
             // An absolute temp basal is delivered as an extended bolus, so a
             // record of one is basal, not a dose the user gave. Reporting it
             // as a bolus would put scheduled basal into Loop's bolus history
@@ -82,6 +89,12 @@ public enum HistoryMapping {
             if kind == .extended, seconds > 0 {
                 let hours = Double(seconds) / 3600
                 let delivered = TrioInsulin.loopKitUnits(milliunits: deliveredMilliunits)
+                // `at` is the start, for a finished record as much as for a
+                // running one: the pump completes a delivery by rewriting the
+                // start record in place and keeping its timestamp
+                // (`LOG_CompleteDeliveryRecord`, which saves the record's
+                // first word before rewriting it). `seconds` runs forward
+                // from there.
                 let dose = DoseEntry(
                     type: .tempBasal,
                     startDate: at,
@@ -323,4 +336,20 @@ public enum HistoryMapping {
 
 extension HKUnit {
     static let internationalUnitsPerHour = HKUnit.internationalUnit().unitDivided(by: .hour())
+}
+
+public extension HistoryEntry {
+    /// Whether the pump will still rewrite this record.
+    ///
+    /// A delivery in progress is logged at its start and rewritten in place
+    /// when it ends, keeping its sequence. Until that happens the record is
+    /// not final, and a history cursor that passes it loses the finished
+    /// version for good.
+    var isStillRunning: Bool {
+        switch event {
+        case let .bolus(_, _, _, _, _, inProgress): return inProgress
+        case let .tempBasal(_, _, phase): return phase != .ended
+        default: return false
+        }
+    }
 }

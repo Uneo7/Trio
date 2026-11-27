@@ -554,7 +554,11 @@ extension TrioPumpManager {
     /// Note what the pump has delivered so far, without changing identity.
     func noteInFlight(deliveredMilliunits: UInt32) {
         lock.withLock {
-            guard let index = state.commandedDoses.firstIndex(where: { $0.isInFlight }),
+            // The most recent, not the first: a dose whose outcome was
+            // uncertain stays in flight until pump history accounts for it,
+            // and keying on the first would write every later dose's progress
+            // onto that stale one and close it with another dose's amount.
+            guard let index = state.commandedDoses.lastIndex(where: { $0.isInFlight }),
                   deliveredMilliunits > state.commandedDoses[index].deliveredMilliunits
             else { return }
             state.commandedDoses[index].deliveredMilliunits = deliveredMilliunits
@@ -566,7 +570,7 @@ extension TrioPumpManager {
     @discardableResult
     func finalizeInFlightDose(deliveredMilliunits: UInt32, endDate: Date) async -> DoseEntry? {
         let dose: TrioPumpManagerState.CommandedDose? = lock.withLock {
-            guard let index = state.commandedDoses.firstIndex(where: { $0.isInFlight }) else { return nil }
+            guard let index = state.commandedDoses.lastIndex(where: { $0.isInFlight }) else { return nil }
             state.commandedDoses[index].deliveredMilliunits = deliveredMilliunits
             state.commandedDoses[index].finishedDate = endDate
             return state.commandedDoses[index]
@@ -714,12 +718,37 @@ extension TrioPumpManager {
         guard !entries.isEmpty else { return HistorySync(newest: newest) }
         guard let serial = currentSnapshot().state.pumpSerial else { return HistorySync(newest: newest) }
 
+        // The cursor must never pass a record the pump has not finished with.
+        //
+        // A delivery is completed by rewriting its *start* record in place,
+        // under the same sequence (`LOG_CompleteDeliveryRecord`). A cursor
+        // that has already moved past that sequence will never be offered the
+        // rewritten version — the driver's walk stops at a record at or below
+        // the cursor that is no longer running — so the finished dose is never
+        // reported, and a `replacePendingEvents` batch then deletes the
+        // mutable row that was standing in for it. The insulin disappears
+        // from Trio's record entirely, which reads as a low IOB and invites
+        // another dose on top of it.
+        //
+        // Only the records this cursor is walking count here. The page also
+        // carries the pump's alarm and complaint logs, whose sequences live in
+        // their own numbering — mixing them in makes the oldest sequence in
+        // the page look far below the cursor, which silently disables the
+        // gap check below and lets a page quietly hide older records.
+        let cursor = snapshot.state.lastHistorySequence
+        let walked = entries.filter { $0.sequence > cursor }
+        let unfinished = walked.filter(\.isStillRunning).map(\.sequence).min()
+        let passable = walked.map(\.sequence).filter { sequence in
+            guard let unfinished else { return true }
+            return sequence < unfinished
+        }
+
         var sync = HistorySync(
             events: [],
-            highestSequence: entries.map(\.sequence).max(),
+            highestSequence: passable.max(),
             newest: newest,
-            entryCount: entries.count,
-            oldestSequence: entries.map(\.sequence).min()
+            entryCount: walked.count,
+            oldestSequence: walked.map(\.sequence).min()
         )
         var unmatched = snapshot.state.commandedDoses
 
@@ -790,6 +819,15 @@ extension TrioPumpManager {
             guard abs(at.timeIntervalSince(dose.startDate)) <= Self.doseMatchWindow else { return false }
             // The amount the pump recorded as asked for is the one to compare:
             // what it delivered may be less, because a dose can be stopped.
+            // A dose already closed knows exactly what came out of it, so its
+            // own record matches that figure. Letting it absorb anything
+            // merely *smaller* lets a bolus the user gave on the pump a few
+            // minutes later vanish into it — and that insulin is in the
+            // person whoever asked for it.
+            guard dose.isInFlight else {
+                return requestedMilliunits == dose.deliveredMilliunits
+                    || deliveredMilliunits == dose.deliveredMilliunits
+            }
             if requestedMilliunits == dose.requestedMilliunits { return true }
             // A bolus that was stopped is recorded by the pump at what went
             // in, not at what was asked for: a 5 U dose cancelled at 1.11 U
