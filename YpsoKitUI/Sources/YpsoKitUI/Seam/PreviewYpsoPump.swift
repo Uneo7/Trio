@@ -387,7 +387,11 @@ public extension PreviewYpsoPump {
             serial: "10045678",
             slot: 3,
             fingerprint: "9f1c04be",
-            protection: .secureEnclaveSealed
+            protection: .secureEnclaveSealed,
+            // A real transfer names the pump's address — it is what the
+            // hand-over adopts the pump by. A fixture without one describes a
+            // bundle that cannot occur, and hides the path that uses it.
+            address: Data([0xEC, 0x2A, 0xF0, 0x00, 0xAE, 0x0E])
         )
     }
 

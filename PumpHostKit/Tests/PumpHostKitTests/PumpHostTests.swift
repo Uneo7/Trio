@@ -125,7 +125,15 @@ final class PumpHostTests: XCTestCase {
         XCTAssertEqual(transport.log, [.requestFastInterval])
 
         let transcript = await host.transcript
-        XCTAssertEqual(transcript.count, 8)
+        // Every action is recorded twice — what was asked, then what came
+        // back — plus the line that says the engine settled. A transcript
+        // that only held the asking could not tell a pump that refused from
+        // one that never answered.
+        let asked = transcript.filter { $0.hasPrefix("op#") && !$0.contains(" -> ") }
+        let answered = transcript.filter { $0.contains(" -> ") }
+        XCTAssertEqual(asked.count, 8)
+        XCTAssertEqual(answered.count, asked.count)
+        XCTAssertTrue(transcript.contains { $0.hasPrefix("idle:") }, "\(transcript)")
         // E10: a transcript line never prints the secret it carried.
         XCTAssertTrue(transcript.contains { $0.contains("wrap Secret(2 bytes)") }, "\(transcript)")
         XCTAssertFalse(transcript.contains { $0.contains("dead") }, "\(transcript)")
@@ -151,12 +159,19 @@ final class PumpHostTests: XCTestCase {
     }
 
     func testRefusesASubscriptionToACharacteristicNotDeclaredWithNotify() async throws {
-        // Rule E9: announcing the characteristic is not enough. pump-ypso's
-        // engine never subscribes to anything — it polls bolus status — so
-        // every entry in its table is notify: nil and the host refuses any
-        // subscription. If the engine ever starts subscribing, the driver has
-        // to declare it first.
-        XCTAssertTrue(info.gatt.allSatisfy { $0.notify == nil }, "pump-ypso now declares a notify characteristic")
+        // Rule E9: announcing the characteristic is not enough, it has to be
+        // announced *with notify*. pump-ypso now declares exactly one such
+        // characteristic — it subscribes to the bolus-status notification —
+        // so the refusal is tested against one of the many that carry no
+        // notify, which is what an undeclared subscription looks like.
+        XCTAssertTrue(
+            info.gatt.contains { $0.notify == nil },
+            "every characteristic now declares notify; this test has nothing left to refuse"
+        )
+        XCTAssertNil(
+            info.gatt.first { $0.characteristic == statusCharacteristic }?.notify,
+            "the characteristic this test subscribes to must be one without notify"
+        )
 
         let engine = ScriptedEngine()
         engine.setScript(.init(actions: [
@@ -444,15 +459,13 @@ final class PumpHostTests: XCTestCase {
             { .ble(id: $0, op: .write(service: controlService, characteristic: bolusCharacteristic, data: Data([1]))) }
         ], awaitsNotification: true), for: .bolus)
 
-        let (host, _, _, clock) = makeHost(engine: engine)
+        let (host, _, _, _) = makeHost(engine: engine)
+        // The command waits out the engine's own deadline rather than
+        // returning while it is still pending. A host that stopped at the
+        // first idle would report nothing for a command the engine had not
+        // finished, which is indistinguishable from a pump that never
+        // answered. Virtual time jumps, so this costs the test nothing.
         try await host.submit(.bolus(milliunits: 1000))
-
-        // Nothing has finished yet: the engine is waiting on its timeout.
-        let beforeTimeout = await host.events
-        XCTAssertFalse(beforeTimeout.contains { if case .finished = $0 { return true }; return false })
-
-        clock.advance(by: 10)
-        try await host.advance(to: clock.now)
 
         let events = await host.events
         XCTAssertTrue(events.contains { event in

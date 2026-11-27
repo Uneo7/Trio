@@ -110,7 +110,9 @@ final class WaitingLinkTests: XCTestCase {
         await coordinator.claimWaitingLink()
         await coordinator.handover.task?.value
 
-        XCTAssertEqual(coordinator.root, .scan)
+        // The drawer *is* the root: a transfer names its pump, so there is
+        // nothing to scan for and nothing to choose.
+        XCTAssertEqual(coordinator.root, .handover)
         XCTAssertTrue(coordinator.path.isEmpty)
         XCTAssertEqual(coordinator.handover.prompt?.serial, "10045678")
         XCTAssertTrue(pump.importedServerKeyLinks.isEmpty, "nothing is filed before the person confirms")

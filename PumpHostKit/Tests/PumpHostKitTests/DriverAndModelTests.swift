@@ -314,7 +314,7 @@ final class UnitsAndLimitsTests: XCTestCase {
     func testCommandKindMatchesTheCommand() {
         XCTAssertEqual(Command.bolus(milliunits: 100).kind, .bolus)
         XCTAssertEqual(Command.cancelExtendedBolus.kind, .cancelExtendedBolus)
-        XCTAssertEqual(Command.readHistory(after: 7).kind, .readHistory)
+        XCTAssertEqual(Command.readHistory(after: 7, limit: nil).kind, .readHistory)
     }
 
     func testProfileLookupPicksTheSegmentInForce() {
