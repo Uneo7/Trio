@@ -13,7 +13,7 @@ import LoopKit
 enum AlertCatalogRegistry {
     static let entries: [Alert.CatalogEntry] =
         omniEntries + minimedEntries + danaEntries + medtrumEntries + libreLoopEntries + g7Entries
-            + syaiEntries + trioAlgorithmEntries + tidepoolEntries + trioProfileEntries
+            + syaiEntries + openSourceAidEntries + trioAlgorithmEntries + tidepoolEntries + trioProfileEntries
 
     static func lookup(_ identifier: Alert.Identifier) -> Alert.CatalogEntry? {
         if let exact = entries.first(where: { $0.identifier == identifier }) {
@@ -21,6 +21,9 @@ enum AlertCatalogRegistry {
         }
         if let warning = notLoopingWarningEntry(for: identifier) {
             return warning
+        }
+        if let aid = openSourceAidAlarmEntry(for: identifier) {
+            return aid
         }
         return omniPodFaultEntry(for: identifier)
     }
@@ -43,6 +46,18 @@ enum AlertCatalogRegistry {
     /// Omni emits pod faults via `notifyPodFault` with a separate manager
     /// identifier (`Omni:pumpFault`) and a formatted alert identifier
     /// (`Fault Event Code 0xNN: ...`). Map the small set of user-relevant
+    /// An alarm kind the driver does not name keeps its pump code, so it has
+    /// no entry of its own and lands here.
+    private static func openSourceAidAlarmEntry(for identifier: Alert.Identifier) -> Alert.CatalogEntry? {
+        guard identifier.managerIdentifier == "OpenSourceAidPump",
+              identifier.alertIdentifier.hasPrefix("alarm.code.")
+        else { return nil }
+        return Alert.CatalogEntry(
+            identifier: identifier, interruptionLevel: .critical,
+            title: "Pump Alarm", category: "Hardware", concept: .hardwareFault
+        )
+    }
+
     /// codes to concrete concepts; everything else falls back to a generic
     /// `Pod Fault` so it still surfaces under the Critical tier.
     private static func omniPodFaultEntry(for identifier: Alert.Identifier) -> Alert.CatalogEntry? {
@@ -131,6 +146,20 @@ private extension AlertCatalogRegistry {
         addEntry("Dana", "bloodSugarCheckMiss", .active, "Missed Blood Glucose Check", "Reminders", .userBloodGlucoseReminder),
         addEntry("Dana", "ble5InvalidKeys", .timeSensitive, "Pairing Failed", "Connectivity", .pairingFailed),
         addEntry("Dana", "unknown", .timeSensitive, "Unknown Pump Error", "Hardware", .hardwareFault)
+    ]
+}
+
+// MARK: - OpenSourceAid (YpsoPump)
+
+private extension AlertCatalogRegistry {
+    static let openSourceAidEntries: [Alert.CatalogEntry] = [
+        addEntry("OpenSourceAidPump", "alarm.occlusion", .critical, "Occlusion", "Delivery", .occlusion),
+        addEntry("OpenSourceAidPump", "alarm.reservoirLow", .timeSensitive, "Low Reservoir", "Reservoir", .reservoirLow),
+        addEntry("OpenSourceAidPump", "alarm.reservoirEmpty", .critical, "Empty Reservoir", "Reservoir", .reservoirEmpty),
+        addEntry("OpenSourceAidPump", "alarm.batteryLow", .timeSensitive, "Low Pump Battery", "Battery", .pumpBatteryLow),
+        addEntry("OpenSourceAidPump", "alarm.batteryEmpty", .critical, "Empty Pump Battery", "Battery", .pumpBatteryEmpty),
+        addEntry("OpenSourceAidPump", "alarm.autoOff", .critical, "Pump Switched Off", "Hardware", .deviceShutdownImminent),
+        addEntry("OpenSourceAidPump", "alarm.noDelivery", .critical, "No Delivery", "Delivery", .hardwareFault)
     ]
 }
 
