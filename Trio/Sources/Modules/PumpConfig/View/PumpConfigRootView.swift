@@ -1,6 +1,6 @@
 import SwiftUI
 import Swinject
-import YpsoKitUI
+import YpsoKit
 
 extension PumpConfig {
     struct RootView: BaseView {

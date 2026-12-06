@@ -3,7 +3,7 @@ import Foundation
 // The generated model, by name: Trio has a `Config` of its own, and the one an
 // engine takes is `OsaidBindings.Config`.
 import OsaidBindings
-import PumpHostKit
+import AdapterTrio
 import Swinject
 import YpsoKit
 
@@ -177,7 +177,7 @@ final class BasePumpSessionIntake: PumpSessionIntake, Injectable, @unchecked Sen
                 importer: ServerKeyImport(crypto: cryptoProvider(for: named.serial)),
                 once: oneShotLinks
             )
-            return .serverKey(try await intake.import(link: url))
+            return .serverKey(try await intake.take(link: url))
         }
 
         guard !serial.isEmpty else { throw PumpSessionIntakeError.pumpNotChosen }
@@ -234,7 +234,8 @@ final class BasePumpSessionIntake: PumpSessionIntake, Injectable, @unchecked Sen
         // read, which happens inside the import itself.
         let config = OsaidBindings.Config(
             address: nil,
-            utcOffsetSecs: Int32(TimeZone.current.secondsFromGMT())
+            utcOffsetSecs: Int32(TimeZone.current.secondsFromGMT()),
+            tempBasal: .emulateAbsolute
         )
         return try YpsoDriver.sessionImport(services: services, config: config)
     }

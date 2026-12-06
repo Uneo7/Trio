@@ -1,5 +1,6 @@
 import Foundation
-import PumpHostKit
+import AdapterTrio
+import YpsoKit
 
 /// `trio://pump-session?v=1&d=<base64url(blob)>`, as a `SessionTransferFormat`.
 ///

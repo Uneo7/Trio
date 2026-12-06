@@ -35,6 +35,9 @@
       location = "group:dexcom-share-client-swift/ShareClient.xcodeproj">
    </FileRef>
    <FileRef
+      location = "group:AdapterTrio/AdapterTrio.xcodeproj">
+   </FileRef>
+   <FileRef
       location = "group:LoopKit/LoopKit.xcodeproj">
    </FileRef>
    <FileRef

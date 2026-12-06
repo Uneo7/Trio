@@ -12,7 +12,7 @@ import OmnipodKit
 import ShareClient
 import SwiftDate
 import Swinject
-import TrioPumpAdapter
+import AdapterTrio
 import UserNotifications
 
 protocol DeviceDataManager {
@@ -247,6 +247,7 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
         // sees that one until onboarding reports it, which onboarding cannot
         // do without it.
         registerPumpSetupEnvironmentFactory()
+        registerPumpBasalFallbackAccess()
         setupPumpManager()
         UIDevice.current.isBatteryMonitoringEnabled = true
 
@@ -268,6 +269,19 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
 
     /// Every link path must share one burn list, or a link spent on one still
     /// looks fresh on another.
+    /// Lend the pump screen a way to read and write the app's basal-fallback
+    /// count. The value stays in settings, where the loop reads it; only the
+    /// screen lives on the pump's side.
+    private func registerPumpBasalFallbackAccess() {
+        guard let settings = resolver?.resolve(SettingsManager.self) else { return }
+        TrioPumpManager.registerBasalFallbackAccess(
+            TrioPumpManager.BasalFallbackAccess(
+                read: { settings.settings.emptyCyclesBeforeBasalFallback },
+                write: { settings.settings.emptyCyclesBeforeBasalFallback = max(0, $0) }
+            )
+        )
+    }
+
     private func registerPumpSetupEnvironmentFactory() {
         guard let intake = resolver?.resolve(PumpSessionIntake.self) else { return }
         let oneShotLinks = intake.oneShotLinks

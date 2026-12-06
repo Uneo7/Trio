@@ -3,13 +3,13 @@ import CoreData
 import Foundation
 import SwiftUI
 import Swinject
-import TrioPumpAdapter
-import YpsoKitUI
+import AdapterTrio
+import YpsoKit
 
-extension Notification.Name {
-    static let initializationCompleted = Notification.Name("initializationCompleted")
-    static let initializationError = Notification.Name("initializationError")
-    static let onboardingCompleted = Notification.Name("onboardingCompleted")
+extension Foundation.Notification.Name {
+    static let initializationCompleted = Foundation.Notification.Name("initializationCompleted")
+    static let initializationError = Foundation.Notification.Name("initializationError")
+    static let onboardingCompleted = Foundation.Notification.Name("onboardingCompleted")
 }
 
 @main struct TrioApp: App {
@@ -133,6 +133,9 @@ extension Notification.Name {
     }
 
     init() {
+        // Which driver the adapter is for. Set before any pump manager is
+        // restored, since the session is built from it.
+        TrioPumpManager.selection = YpsoDriver.selection
         TrioLogger.install(AppLogStore.shared)
         FileProtectionFixer.fixFlagFileProtectionForPropertyPersistentFlags() // TODO: ‼️ REMOVE ME BEFORE PUBLIC BETA / RELEASE
 

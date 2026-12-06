@@ -4,8 +4,8 @@ import LoopKit
 import LoopKitUI
 import SwiftDate
 import SwiftUI
-import TrioPumpAdapter
-import YpsoKitUI
+import AdapterTrio
+import YpsoKit
 
 extension PumpConfig {
     final class StateModel: BaseStateModel<Provider> {

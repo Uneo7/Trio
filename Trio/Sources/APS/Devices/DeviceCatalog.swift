@@ -24,13 +24,13 @@ import ObjectiveC
 import OmnipodKit
 import SyaiKit
 import SyaiKitUI
-import TrioPumpAdapter
+import AdapterTrio
 // Same reason as the *UI imports above: `TrioPumpAdapterUI` is where `TrioPumpManager`'s `PumpManagerUI`
 // conformance lives. It is a target of its own because `LoopKitUI` cannot build for macOS, which would cost
 // the adapter its ability to be tested with plain `swift test`.
-import TrioPumpAdapterUI
+import AdapterTrioUI
 import UIKit
-import YpsoKitUI
+import YpsoKit
 
 /// Single source of truth for every CGM and pump Trio can pair with.
 ///

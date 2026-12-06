@@ -2,13 +2,12 @@ import Foundation
 // The generated model, by name: Trio has a `Config` of its own, and the one an
 // engine takes is `OsaidBindings.Config`.
 import OsaidBindings
-import PumpHostKit
-import TrioPumpAdapter
+import AdapterTrio
 import YpsoKit
 
 /// The half of the pump driver's UI seam the app owns.
 ///
-/// `TrioPumpAdapter` ships `LiveYpsoSetupEnvironment` but cannot build one:
+/// `TrioPumpAdapter` ships `LivePumpSetupEnvironment` but cannot build one:
 /// it needs the app's `SessionTransferFormat` — a link parser belongs in the
 /// driver, and the wire format is still being settled, so `PumpHostKit`
 /// exposes the seam and Trio supplies `TrioSessionLinkFormat` — and the app's
@@ -45,7 +44,7 @@ enum TrioPumpSetupEnvironmentFactory {
         namespace: String,
         oneShotLinks: OneShotLinks,
         waitingLinks: (@Sendable() -> URL?)? = nil
-    ) -> LiveYpsoSetupEnvironment? {
+    ) -> LivePumpSetupEnvironment? {
         guard let driverInfo = YpsoDriver.info else { return nil }
 
         // One keychain namespace per pump, and one key store object, so the
@@ -71,17 +70,18 @@ enum TrioPumpSetupEnvironmentFactory {
         // engine from this and checks it comes up paired.
         let config = OsaidBindings.Config(
             address: nil,
-            utcOffsetSecs: Int32(TimeZone.current.secondsFromGMT())
+            utcOffsetSecs: Int32(TimeZone.current.secondsFromGMT()),
+            tempBasal: .emulateAbsolute
         )
         guard let sessionImport = try? YpsoDriver.sessionImport(services: services, config: config) else {
             return nil
         }
 
-        return LiveYpsoSetupEnvironment(
+        return LivePumpSetupEnvironment(
             driverInfo: driverInfo,
             transport: transport,
             sessionImport: sessionImport,
-            serverKeyImport: ServerKeyImport(crypto: crypto),
+            serverKeys: PendoraLinkIntake(importer: ServerKeyImport(crypto: crypto), once: oneShotLinks),
             format: TrioSessionLinkFormat(),
             protection: keys.protection,
             once: oneShotLinks,

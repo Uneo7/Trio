@@ -7,34 +7,18 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		5EB10000000000000000010 /* AdapterTrio.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5EB1000000000000000001 /* AdapterTrio.framework */; };
+		5EB10000000000000000011 /* AdapterTrio.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 5EB1000000000000000001 /* AdapterTrio.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		5EB10000000000000000020 /* YpsoKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5EB1000000000000000002 /* YpsoKit.framework */; };
+		5EB10000000000000000021 /* YpsoKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 5EB1000000000000000002 /* YpsoKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		5EB10000000000000000030 /* AdapterTrioUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5EB1000000000000000003 /* AdapterTrioUI.framework */; };
+		5EB10000000000000000031 /* AdapterTrioUI.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 5EB1000000000000000003 /* AdapterTrioUI.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		5EB10000000000000000040 /* OsaidBindings.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5EB1000000000000000004 /* OsaidBindings.framework */; };
+		5EB10000000000000000041 /* OsaidBindings.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 5EB1000000000000000004 /* OsaidBindings.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		03B15F4B3077CD4B00DFEBE4 /* SyaiKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 03B15F4A3077CD4B00DFEBE4 /* SyaiKit.framework */; };
 		03B15F4D3077CD5400DFEBE4 /* SyaiKitUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 03B15F4C3077CD5400DFEBE4 /* SyaiKitUI.framework */; };
 		03B15F4E3077CD6100DFEBE4 /* SyaiKitUI.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 03B15F4C3077CD5400DFEBE4 /* SyaiKitUI.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		03B15F4F3077CD6100DFEBE4 /* SyaiKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 03B15F4A3077CD4B00DFEBE4 /* SyaiKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		5EA1000000000000000200 /* DeliveryCapability.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA1000000000000000100 /* DeliveryCapability.swift */; };
-		5EA1000000000000000201 /* HistoryMapping.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA1000000000000000101 /* HistoryMapping.swift */; };
-		5EA1000000000000000202 /* Outcomes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA1000000000000000102 /* Outcomes.swift */; };
-		5EA1000000000000000203 /* PumpHostSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA1000000000000000103 /* PumpHostSession.swift */; };
-		5EA1000000000000000204 /* TrioPumpManager+Commands.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA1000000000000000104 /* TrioPumpManager+Commands.swift */; };
-		5EA1000000000000000205 /* TrioPumpManager+Internals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA1000000000000000105 /* TrioPumpManager+Internals.swift */; };
-		5EA1000000000000000206 /* TrioPumpManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA1000000000000000106 /* TrioPumpManager.swift */; };
-		5EA1000000000000000207 /* TrioPumpManagerState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA1000000000000000107 /* TrioPumpManagerState.swift */; };
-		5EA1000000000000000208 /* LiveYpsoSetupEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA1000000000000000108 /* LiveYpsoSetupEnvironment.swift */; };
-		5EA1000000000000000209 /* PumpSetupEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA1000000000000000109 /* PumpSetupEnvironment.swift */; };
-		5EA100000000000000020A /* TrioPumpManager+UIDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA100000000000000010A /* TrioPumpManager+UIDriver.swift */; };
-		5EA100000000000000020B /* TrioPumpManager+UIState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA100000000000000010B /* TrioPumpManager+UIState.swift */; };
-		5EA100000000000000020C /* UnlinkedYpsoPump.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA100000000000000010C /* UnlinkedYpsoPump.swift */; };
-		5EA100000000000000020D /* Units.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA100000000000000010D /* Units.swift */; };
-		5EA1000000000000000300 /* LoopKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3818AA4C274C26A300843DB3 /* LoopKit.framework */; };
-		5EA1000000000000000500 /* PumpHostKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA1000000000000000400 /* PumpHostKit */; };
-		5EA1000000000000000501 /* YpsoKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA1000000000000000401 /* YpsoKit */; };
-		5EA1000000000000000502 /* OsaidBindings in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA1000000000000000402 /* OsaidBindings */; };
-		5EA1000000000000000503 /* YpsoKitUI in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA1000000000000000403 /* YpsoKitUI */; };
-		5EA100000000000000000A /* libTrioPumpAdapter.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5EA1000000000000000001 /* libTrioPumpAdapter.a */; };
-		5EA2000000000000000200 /* TrioPumpManagerUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA2000000000000000100 /* TrioPumpManagerUI.swift */; };
-		5EA2000000000000000300 /* LoopKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3818AA4C274C26A300843DB3 /* LoopKit.framework */; };
-		5EA2000000000000000301 /* LoopKitUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3818AA4D274C26A300843DB3 /* LoopKitUI.framework */; };
-		5EA200000000000000000A /* libTrioPumpAdapterUI.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5EA2000000000000000001 /* libTrioPumpAdapterUI.a */; };
 		5EA3000000000000000002 /* TrioPumpSetupEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA3000000000000000001 /* TrioPumpSetupEnvironment.swift */; };
 		041D1E995A6AE92E9289DC49 /* TreatmentsDataFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8D1A7CA8C10C4403D4BBFA7 /* TreatmentsDataFlow.swift */; };
 		0D9A5E34A899219C5C4CDFAF /* HistoryStateModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9455FA2D92E77A6C4AFED8A3 /* HistoryStateModel.swift */; };
@@ -171,27 +155,6 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
-		5EA1000000000000000008 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 388E595025AD948C0019842D /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = 5EA1000000000000000000;
-			remoteInfo = TrioPumpAdapter;
-		};
-		5EA2000000000000000008 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 388E595025AD948C0019842D /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = 5EA2000000000000000000;
-			remoteInfo = TrioPumpAdapterUI;
-		};
-		5EA200000000000000000B /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 388E595025AD948C0019842D /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = 5EA1000000000000000000;
-			remoteInfo = TrioPumpAdapter;
-		};
 		38FCF3F225E9028E0078B0D1 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 388E595025AD948C0019842D /* Project object */;
@@ -236,6 +199,10 @@
 			dstPath = "";
 			dstSubfolderSpec = 10;
 			files = (
+				5EB10000000000000000011 /* AdapterTrio.framework in Embed Frameworks */,
+				5EB10000000000000000021 /* YpsoKit.framework in Embed Frameworks */,
+				5EB10000000000000000031 /* AdapterTrioUI.framework in Embed Frameworks */,
+				5EB10000000000000000041 /* OsaidBindings.framework in Embed Frameworks */,
 				03B15F4E3077CD6100DFEBE4 /* SyaiKitUI.framework in Embed Frameworks */,
 				03B15F4F3077CD6100DFEBE4 /* SyaiKit.framework in Embed Frameworks */,
 				3B4BA78F2D8DC0EC0069D5B8 /* TidepoolServiceKit.framework in Embed Frameworks */,
@@ -306,25 +273,12 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		5EB1000000000000000001 /* AdapterTrio.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = AdapterTrio.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		5EB1000000000000000002 /* YpsoKit.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = YpsoKit.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		5EB1000000000000000003 /* AdapterTrioUI.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = AdapterTrioUI.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		5EB1000000000000000004 /* OsaidBindings.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = OsaidBindings.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		03B15F4A3077CD4B00DFEBE4 /* SyaiKit.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = SyaiKit.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		03B15F4C3077CD5400DFEBE4 /* SyaiKitUI.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = SyaiKitUI.framework; sourceTree = BUILT_PRODUCTS_DIR; };
-		5EA1000000000000000100 /* DeliveryCapability.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "DeliveryCapability.swift"; path = "TrioPumpAdapter/Sources/TrioPumpAdapter/DeliveryCapability.swift"; sourceTree = SOURCE_ROOT; };
-		5EA1000000000000000101 /* HistoryMapping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HistoryMapping.swift"; path = "TrioPumpAdapter/Sources/TrioPumpAdapter/HistoryMapping.swift"; sourceTree = SOURCE_ROOT; };
-		5EA1000000000000000102 /* Outcomes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "Outcomes.swift"; path = "TrioPumpAdapter/Sources/TrioPumpAdapter/Outcomes.swift"; sourceTree = SOURCE_ROOT; };
-		5EA1000000000000000103 /* PumpHostSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PumpHostSession.swift"; path = "TrioPumpAdapter/Sources/TrioPumpAdapter/PumpHostSession.swift"; sourceTree = SOURCE_ROOT; };
-		5EA1000000000000000104 /* TrioPumpManager+Commands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "TrioPumpManager+Commands.swift"; path = "TrioPumpAdapter/Sources/TrioPumpAdapter/TrioPumpManager+Commands.swift"; sourceTree = SOURCE_ROOT; };
-		5EA1000000000000000105 /* TrioPumpManager+Internals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "TrioPumpManager+Internals.swift"; path = "TrioPumpAdapter/Sources/TrioPumpAdapter/TrioPumpManager+Internals.swift"; sourceTree = SOURCE_ROOT; };
-		5EA1000000000000000106 /* TrioPumpManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "TrioPumpManager.swift"; path = "TrioPumpAdapter/Sources/TrioPumpAdapter/TrioPumpManager.swift"; sourceTree = SOURCE_ROOT; };
-		5EA1000000000000000107 /* TrioPumpManagerState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "TrioPumpManagerState.swift"; path = "TrioPumpAdapter/Sources/TrioPumpAdapter/TrioPumpManagerState.swift"; sourceTree = SOURCE_ROOT; };
-		5EA1000000000000000108 /* LiveYpsoSetupEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LiveYpsoSetupEnvironment.swift"; path = "TrioPumpAdapter/Sources/TrioPumpAdapter/UIDriver/LiveYpsoSetupEnvironment.swift"; sourceTree = SOURCE_ROOT; };
-		5EA1000000000000000109 /* PumpSetupEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PumpSetupEnvironment.swift"; path = "TrioPumpAdapter/Sources/TrioPumpAdapter/UIDriver/PumpSetupEnvironment.swift"; sourceTree = SOURCE_ROOT; };
-		5EA100000000000000010A /* TrioPumpManager+UIDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "TrioPumpManager+UIDriver.swift"; path = "TrioPumpAdapter/Sources/TrioPumpAdapter/UIDriver/TrioPumpManager+UIDriver.swift"; sourceTree = SOURCE_ROOT; };
-		5EA100000000000000010B /* TrioPumpManager+UIState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "TrioPumpManager+UIState.swift"; path = "TrioPumpAdapter/Sources/TrioPumpAdapter/UIDriver/TrioPumpManager+UIState.swift"; sourceTree = SOURCE_ROOT; };
-		5EA100000000000000010C /* UnlinkedYpsoPump.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "UnlinkedYpsoPump.swift"; path = "TrioPumpAdapter/Sources/TrioPumpAdapter/UIDriver/UnlinkedYpsoPump.swift"; sourceTree = SOURCE_ROOT; };
-		5EA100000000000000010D /* Units.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "Units.swift"; path = "TrioPumpAdapter/Sources/TrioPumpAdapter/Units.swift"; sourceTree = SOURCE_ROOT; };
-		5EA1000000000000000001 /* libTrioPumpAdapter.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libTrioPumpAdapter.a; sourceTree = BUILT_PRODUCTS_DIR; };
-		5EA2000000000000000100 /* TrioPumpManagerUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "TrioPumpManagerUI.swift"; path = "TrioPumpAdapter/UI/Sources/TrioPumpAdapterUI/TrioPumpManagerUI.swift"; sourceTree = SOURCE_ROOT; };
-		5EA2000000000000000001 /* libTrioPumpAdapterUI.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libTrioPumpAdapterUI.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		5EA3000000000000000001 /* TrioPumpSetupEnvironment.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = TrioPumpSetupEnvironment.swift; sourceTree = "<group>"; };
 		10E61A0885164081B57C357C /* NightscoutUploadSerializer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NightscoutUploadSerializer.swift; sourceTree = "<group>"; };
 		110AEDE02C5193D100615CC9 /* BolusIntent.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BolusIntent.swift; sourceTree = "<group>"; };
@@ -602,35 +556,16 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		5EA1000000000000000003 /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				5EA1000000000000000300 /* LoopKit.framework in Frameworks */,
-				5EA1000000000000000500 /* PumpHostKit in Frameworks */,
-				5EA1000000000000000501 /* YpsoKit in Frameworks */,
-				5EA1000000000000000502 /* OsaidBindings in Frameworks */,
-				5EA1000000000000000503 /* YpsoKitUI in Frameworks */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		5EA2000000000000000003 /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				5EA2000000000000000300 /* LoopKit.framework in Frameworks */,
-				5EA2000000000000000301 /* LoopKitUI.framework in Frameworks */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		388E595525AD948C0019842D /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5EB10000000000000000010 /* AdapterTrio.framework in Frameworks */,
+				5EB10000000000000000020 /* YpsoKit.framework in Frameworks */,
+				5EB10000000000000000030 /* AdapterTrioUI.framework in Frameworks */,
+				5EB10000000000000000040 /* OsaidBindings.framework in Frameworks */,
 				03B15F4D3077CD5400DFEBE4 /* SyaiKitUI.framework in Frameworks */,
 				03B15F4B3077CD4B00DFEBE4 /* SyaiKit.framework in Frameworks */,
-				5EA100000000000000000A /* libTrioPumpAdapter.a in Frameworks */,
-				5EA200000000000000000A /* libTrioPumpAdapterUI.a in Frameworks */,
 				CE95BF632BA771BE00DC3DE3 /* LoopTestingKit.framework in Frameworks */,
 				3B4BA7722D8DBD690069D5B8 /* G7SensorKitUI.framework in Frameworks */,
 				3B4BA7742D8DBD690069D5B8 /* LibreTransmitter.framework in Frameworks */,
@@ -717,35 +652,6 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		5EA1000000000000000007 /* TrioPumpAdapter */ = {
-			isa = PBXGroup;
-			children = (
-				5EA1000000000000000100 /* DeliveryCapability.swift */,
-				5EA1000000000000000101 /* HistoryMapping.swift */,
-				5EA1000000000000000102 /* Outcomes.swift */,
-				5EA1000000000000000103 /* PumpHostSession.swift */,
-				5EA1000000000000000104 /* TrioPumpManager+Commands.swift */,
-				5EA1000000000000000105 /* TrioPumpManager+Internals.swift */,
-				5EA1000000000000000106 /* TrioPumpManager.swift */,
-				5EA1000000000000000107 /* TrioPumpManagerState.swift */,
-				5EA1000000000000000108 /* LiveYpsoSetupEnvironment.swift */,
-				5EA1000000000000000109 /* PumpSetupEnvironment.swift */,
-				5EA100000000000000010A /* TrioPumpManager+UIDriver.swift */,
-				5EA100000000000000010B /* TrioPumpManager+UIState.swift */,
-				5EA100000000000000010C /* UnlinkedYpsoPump.swift */,
-				5EA100000000000000010D /* Units.swift */,
-			);
-			name = TrioPumpAdapter;
-			sourceTree = "<group>";
-		};
-		5EA2000000000000000007 /* TrioPumpAdapterUI */ = {
-			isa = PBXGroup;
-			children = (
-				5EA2000000000000000100 /* TrioPumpManagerUI.swift */,
-			);
-			name = TrioPumpAdapterUI;
-			sourceTree = "<group>";
-		};
 		0610F7D6D2EC00E3BA1569F0 /* ConfigEditor */ = {
 			isa = PBXGroup;
 			children = (
@@ -1381,8 +1287,6 @@
 		388E594F25AD948C0019842D = {
 			isa = PBXGroup;
 			children = (
-				5EA1000000000000000007 /* TrioPumpAdapter */,
-				5EA2000000000000000007 /* TrioPumpAdapterUI */,
 				DDA9AC0A2D678DAD00E6F1A9 /* blacklisted-versions.json */,
 				CE1F6DE62BAF1A180064EB8D /* BuildDetails.plist */,
 				38F3783A2613555C009DB701 /* Config.xcconfig */,
@@ -1405,8 +1309,6 @@
 		388E595925AD948C0019842D /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				5EA1000000000000000001 /* libTrioPumpAdapter.a */,
-				5EA2000000000000000001 /* libTrioPumpAdapterUI.a */,
 				388E595825AD948C0019842D /* Trio.app */,
 				38FCF3ED25E9028E0078B0D1 /* TrioTests.xctest */,
 				6B1A8D172B14D91600E76752 /* LiveActivityExtension.appex */,
@@ -3319,45 +3221,6 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		5EA1000000000000000000 /* TrioPumpAdapter */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = 5EA1000000000000000004 /* Build configuration list for PBXNativeTarget "TrioPumpAdapter" */;
-			buildPhases = (
-				5EA1000000000000000002 /* Sources */,
-				5EA1000000000000000003 /* Frameworks */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-			);
-			name = TrioPumpAdapter;
-			packageProductDependencies = (
-				5EA1000000000000000400 /* PumpHostKit */,
-				5EA1000000000000000401 /* YpsoKit */,
-				5EA1000000000000000402 /* OsaidBindings */,
-				5EA1000000000000000403 /* YpsoKitUI */,
-			);
-			productName = TrioPumpAdapter;
-			productReference = 5EA1000000000000000001 /* libTrioPumpAdapter.a */;
-			productType = "com.apple.product-type.library.static";
-		};
-		5EA2000000000000000000 /* TrioPumpAdapterUI */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = 5EA2000000000000000004 /* Build configuration list for PBXNativeTarget "TrioPumpAdapterUI" */;
-			buildPhases = (
-				5EA2000000000000000002 /* Sources */,
-				5EA2000000000000000003 /* Frameworks */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-				5EA200000000000000000C /* PBXTargetDependency */,
-			);
-			name = TrioPumpAdapterUI;
-			productName = TrioPumpAdapterUI;
-			productReference = 5EA2000000000000000001 /* libTrioPumpAdapterUI.a */;
-			productType = "com.apple.product-type.library.static";
-		};
 		388E595725AD948C0019842D /* Trio */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 388E596725AD948E0019842D /* Build configuration list for PBXNativeTarget "Trio" */;
@@ -3376,8 +3239,6 @@
 			buildRules = (
 			);
 			dependencies = (
-				5EA1000000000000000009 /* PBXTargetDependency */,
-				5EA2000000000000000009 /* PBXTargetDependency */,
 				6B1A8D272B14D91700E76752 /* PBXTargetDependency */,
 				BDFF799E2D25AA890016C40C /* PBXTargetDependency */,
 			);
@@ -3585,15 +3446,11 @@
 				DD868FD92E381E1C005D3308 /* XCRemoteSwiftPackageReference "Swift-JWT" */,
 				3E28F2A92EB5337F00FB9EEB /* XCRemoteSwiftPackageReference "connectiq-companion-app-sdk-ios" */,
 				5E12FE112EBC0000000000B0 /* XCLocalSwiftPackageReference "RoundWhiteDiscKit" */,
-				5E12FE112EBC0000000000C0 /* XCLocalSwiftPackageReference "PumpHostKit" */,
-				5E12FE112EBC00000000ADB0 /* XCLocalSwiftPackageReference "YpsoKitUI" */,
 			);
 			productRefGroup = 388E595925AD948C0019842D /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				5EA1000000000000000000 /* TrioPumpAdapter */,
-				5EA2000000000000000000 /* TrioPumpAdapterUI */,
 				388E595725AD948C0019842D /* Trio */,
 				38FCF3EC25E9028E0078B0D1 /* TrioTests */,
 				6B1A8D162B14D91500E76752 /* LiveActivityExtension */,
@@ -3734,35 +3591,6 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		5EA1000000000000000002 /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				5EA1000000000000000200 /* DeliveryCapability.swift in Sources */,
-				5EA1000000000000000201 /* HistoryMapping.swift in Sources */,
-				5EA1000000000000000202 /* Outcomes.swift in Sources */,
-				5EA1000000000000000203 /* PumpHostSession.swift in Sources */,
-				5EA1000000000000000204 /* TrioPumpManager+Commands.swift in Sources */,
-				5EA1000000000000000205 /* TrioPumpManager+Internals.swift in Sources */,
-				5EA1000000000000000206 /* TrioPumpManager.swift in Sources */,
-				5EA1000000000000000207 /* TrioPumpManagerState.swift in Sources */,
-				5EA1000000000000000208 /* LiveYpsoSetupEnvironment.swift in Sources */,
-				5EA1000000000000000209 /* PumpSetupEnvironment.swift in Sources */,
-				5EA100000000000000020A /* TrioPumpManager+UIDriver.swift in Sources */,
-				5EA100000000000000020B /* TrioPumpManager+UIState.swift in Sources */,
-				5EA100000000000000020C /* UnlinkedYpsoPump.swift in Sources */,
-				5EA100000000000000020D /* Units.swift in Sources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		5EA2000000000000000002 /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				5EA2000000000000000200 /* TrioPumpManagerUI.swift in Sources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		388E595425AD948C0019842D /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -3813,21 +3641,6 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		5EA1000000000000000009 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = 5EA1000000000000000000 /* TrioPumpAdapter */;
-			targetProxy = 5EA1000000000000000008 /* PBXContainerItemProxy */;
-		};
-		5EA2000000000000000009 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = 5EA2000000000000000000 /* TrioPumpAdapterUI */;
-			targetProxy = 5EA2000000000000000008 /* PBXContainerItemProxy */;
-		};
-		5EA200000000000000000C /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = 5EA1000000000000000000 /* TrioPumpAdapter */;
-			targetProxy = 5EA200000000000000000B /* PBXContainerItemProxy */;
-		};
 		38FCF3F325E9028E0078B0D1 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 388E595725AD948C0019842D /* Trio */;
@@ -3856,86 +3669,6 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
-		5EA1000000000000000005 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CLANG_ENABLE_MODULES = YES;
-				CODE_SIGNING_ALLOWED = NO;
-				FRAMEWORK_SEARCH_PATHS = (
-					"$(inherited)",
-					"$(BUILT_PRODUCTS_DIR)",
-				);
-				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
-				SKIP_INSTALL = YES;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SWIFT_INSTALL_OBJC_HEADER = NO;
-				SWIFT_VERSION = 6.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Debug;
-		};
-		5EA1000000000000000006 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CLANG_ENABLE_MODULES = YES;
-				CODE_SIGNING_ALLOWED = NO;
-				FRAMEWORK_SEARCH_PATHS = (
-					"$(inherited)",
-					"$(BUILT_PRODUCTS_DIR)",
-				);
-				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
-				SKIP_INSTALL = YES;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SWIFT_INSTALL_OBJC_HEADER = NO;
-				SWIFT_VERSION = 6.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Release;
-		};
-		5EA2000000000000000005 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CLANG_ENABLE_MODULES = YES;
-				CODE_SIGNING_ALLOWED = NO;
-				FRAMEWORK_SEARCH_PATHS = (
-					"$(inherited)",
-					"$(BUILT_PRODUCTS_DIR)",
-				);
-				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
-				SKIP_INSTALL = YES;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SWIFT_INSTALL_OBJC_HEADER = NO;
-				SWIFT_VERSION = 6.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Debug;
-		};
-		5EA2000000000000000006 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CLANG_ENABLE_MODULES = YES;
-				CODE_SIGNING_ALLOWED = NO;
-				FRAMEWORK_SEARCH_PATHS = (
-					"$(inherited)",
-					"$(BUILT_PRODUCTS_DIR)",
-				);
-				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
-				SKIP_INSTALL = YES;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SWIFT_INSTALL_OBJC_HEADER = NO;
-				SWIFT_VERSION = 6.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Release;
-		};
 		388E596525AD948E0019842D /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 38F3783A2613555C009DB701 /* Config.xcconfig */;
@@ -4466,24 +4199,6 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		5EA1000000000000000004 /* Build configuration list for PBXNativeTarget "TrioPumpAdapter" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				5EA1000000000000000005 /* Debug */,
-				5EA1000000000000000006 /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
-		5EA2000000000000000004 /* Build configuration list for PBXNativeTarget "TrioPumpAdapterUI" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				5EA2000000000000000005 /* Debug */,
-				5EA2000000000000000006 /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
 		388E595325AD948C0019842D /* Build configuration list for PBXProject "Trio" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -4648,37 +4363,9 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = RoundWhiteDiscKit;
 		};
-		5E12FE112EBC0000000000C0 /* XCLocalSwiftPackageReference "PumpHostKit" */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = PumpHostKit;
-		};
-		5E12FE112EBC00000000ADB0 /* XCLocalSwiftPackageReference "YpsoKitUI" */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = YpsoKitUI;
-		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		5EA1000000000000000400 /* PumpHostKit */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 5E12FE112EBC0000000000C0 /* XCLocalSwiftPackageReference */;
-			productName = PumpHostKit;
-		};
-		5EA1000000000000000401 /* YpsoKit */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 5E12FE112EBC0000000000C0 /* XCLocalSwiftPackageReference */;
-			productName = YpsoKit;
-		};
-		5EA1000000000000000402 /* OsaidBindings */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 5E12FE112EBC0000000000C0 /* XCLocalSwiftPackageReference */;
-			productName = OsaidBindings;
-		};
-		5EA1000000000000000403 /* YpsoKitUI */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 5E12FE112EBC00000000ADB0 /* XCLocalSwiftPackageReference */;
-			productName = YpsoKitUI;
-		};
 		3811DE0F25C9D37700A708ED /* Swinject */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 3811DE0E25C9D37700A708ED /* XCRemoteSwiftPackageReference "Swinject" */;

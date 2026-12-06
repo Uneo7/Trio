@@ -62,3 +62,6 @@
 	path = SyaiKit
 	url = https://github.com/nightscout/SyaiKit
 	branch = trio-next-dev
+[submodule "AdapterTrio"]
+	path = AdapterTrio
+	url = git@github.com:open-source-aid/adapter-trio.git
