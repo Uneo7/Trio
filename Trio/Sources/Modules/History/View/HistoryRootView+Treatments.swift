@@ -118,7 +118,7 @@ extension History.RootView {
             } else {
                 Image(systemName: "circle.fill").foregroundColor(Color.loopGray)
                     .accessibilityHidden(true)
-                Text(item.type ?? "Pump Event")
+                Text(item.historyLabel)
             }
             Spacer()
             Text(Formatter.dateFormatter.string(from: item.timestamp ?? Date())).moveDisabled(true)

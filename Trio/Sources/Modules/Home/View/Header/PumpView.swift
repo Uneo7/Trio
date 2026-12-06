@@ -8,8 +8,7 @@ struct PumpView: View {
     let activatedAtDate: Date?
     let timerDate: Date
     let pumpStatusHighlightMessage: String?
-    /// Shown while the pump's history is being read. Not a warning, so it
-    /// sits beside the pump's numbers rather than replacing them.
+    /// Shown while the pump's history is being read. Not a warning.
     var historySyncMessage: String? = nil
     let battery: [OpenAPS_Battery]
     @Environment(\.colorScheme) var colorScheme

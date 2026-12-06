@@ -58,6 +58,8 @@ struct TrioSettings: JSON, Equatable, Encodable {
     var confirmBolusFaster: Bool = false
     var showForecastWatch: Bool = false
     var overrideFactor: Decimal = 0.8
+    /// Empty runs in a row before the cancel they build goes to the pump. Zero sends it at once.
+    var emptyCyclesBeforeBasalFallback: Int = 3
     var fattyMeals: Bool = false
     var fattyMealFactor: Decimal = 0.7
     var sweetMeals: Bool = false
@@ -226,6 +228,13 @@ extension TrioSettings: Decodable {
 
         if let overrideFactor = try? container.decode(Decimal.self, forKey: .overrideFactor) {
             settings.overrideFactor = overrideFactor
+        }
+
+        if let emptyCyclesBeforeBasalFallback = try? container.decode(
+            Int.self,
+            forKey: .emptyCyclesBeforeBasalFallback
+        ) {
+            settings.emptyCyclesBeforeBasalFallback = max(0, emptyCyclesBeforeBasalFallback)
         }
 
         if let minuteInterval = try? container.decode(Decimal.self, forKey: .minuteInterval) {

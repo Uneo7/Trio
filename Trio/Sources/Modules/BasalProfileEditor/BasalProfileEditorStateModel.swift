@@ -27,6 +27,10 @@ extension BasalProfileEditor {
         var hasUnsupportedRates = false
 
         var syncInProgress: Bool = false
+        /// What the pump is doing while the schedule goes out, when it can
+        /// say. A pump that holds one rate per hour takes scores of exchanges
+        /// to take a schedule, and silence for that long reads as a hang.
+        var syncProgress: String?
         var initialItems: [Item] = []
         var items: [Item] = []
         var therapyItems: [TherapySettingItem] = []
@@ -34,7 +38,13 @@ extension BasalProfileEditor {
         var showAlert: Bool = false
         var chartData: [BasalProfile]? = []
 
-        let timeValues = stride(from: 0.0, to: 1.days.timeInterval, by: 30.minutes.timeInterval).map { $0 }
+        /// The times the pump will accept, spaced by the shortest entry it
+        /// holds. Set when the editor opens, because it comes from the pump.
+        private(set) var timeValues: [TimeInterval] = stride(
+            from: 0.0,
+            to: 1.days.timeInterval,
+            by: 30.minutes.timeInterval
+        ).map { $0 }
 
         private(set) var rateValues: [Decimal] = []
 
@@ -68,6 +78,8 @@ extension BasalProfileEditor {
         }
 
         override func subscribe() {
+            let step = max(provider.minimumScheduleEntryDuration, 1.minutes.timeInterval)
+            timeValues = stride(from: 0.0, to: 1.days.timeInterval, by: step).map { $0 }
             rateValues = provider.supportedBasalRates ?? stride(from: 5.0, to: 1001.0, by: 5.0)
                 .map { ($0.decimal ?? .zero) / 100 }
             editedProfile = profileName.flatMap { therapyProfileManager.profile(named: $0) }
@@ -140,6 +152,7 @@ extension BasalProfileEditor {
             guard hasChanges else { return }
 
             syncInProgress = true
+            watchSyncProgress()
             let profile = items.map { item -> BasalProfileEntry in
                 let formatter = DateFormatter()
                 formatter.timeZone = TimeZone(secondsFromGMT: 0)
@@ -176,6 +189,23 @@ extension BasalProfileEditor {
                     showAlert = true
                 }
                 syncInProgress = false
+            }
+        }
+
+        /// Poll the pump while the save runs. Display only: nothing waits on
+        /// it, and it stops the moment the save does.
+        private func watchSyncProgress() {
+            guard let pump = provider?.pumpManager else { return }
+            Task { @MainActor [weak self] in
+                while self?.syncInProgress == true {
+                    let progress = await pump.commandProgress
+                    guard self?.syncInProgress == true else { break }
+                    self?.syncProgress = progress.map {
+                        String(localized: "Writing to the pump — \($0.steps) exchanges")
+                    }
+                    try? await Task.sleep(nanoseconds: 500_000_000)
+                }
+                self?.syncProgress = nil
             }
         }
 

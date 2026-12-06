@@ -122,6 +122,9 @@ final class BaseAPSManager: APSManager, Injectable {
     private let processQueue = DispatchQueue(label: "BaseAPSManager.processQueue")
     private let therapyProfileManagerLock = NSLock()
     private var resolvedTherapyProfileManager: TherapyProfileManager?
+
+    /// Algorithm runs in a row that decided nothing.
+    private var unusableDeterminations = 0
     @Injected() private var storage: FileStorage!
     @Injected() private var pumpHistoryStorage: PumpHistoryStorage!
     @Injected() private var carbsStorage: CarbsStorage!
@@ -439,65 +442,6 @@ final class BaseAPSManager: APSManager, Injectable {
         }
     }
 
-    /// Carries a pump manager into a `@Sendable` closure. The manager is
-    /// confined to `processQueue`, which is what makes this safe.
-    private struct UncheckedBox<T>: @unchecked Sendable { let value: T }
-
-    /// A continuation that survives being raced: whichever of the refresh and
-    /// its timeout finishes first, the waiting task is resumed exactly once.
-    private final class ResumeOnce: @unchecked Sendable {
-        private let lock = NSLock()
-        private var continuation: CheckedContinuation<Void, Never>?
-
-        init(_ continuation: CheckedContinuation<Void, Never>) {
-            self.continuation = continuation
-        }
-
-        func resume() {
-            let pending = lock.withLock { () -> CheckedContinuation<Void, Never>? in
-                defer { continuation = nil }
-                return continuation
-            }
-            pending?.resume()
-        }
-    }
-
-    /// How old a pump's cached state may be before a delivery refreshes it.
-    private static let pumpStateFreshness: TimeInterval = 60
-    /// How long that refresh may take before the check proceeds on what it
-    /// has. A pump that does not answer must not hang the bolus screen.
-    private static let pumpRefreshTimeout: TimeInterval = 15
-
-    /// Bring the pump's state up to date before judging it.
-    ///
-    /// `verifyStatus` reads a cached status, and that cache is only as fresh
-    /// as the last loop — up to five minutes old. Refusing a bolus on it
-    /// means a suspension the user has already cleared keeps blocking every
-    /// delivery until the next cycle happens to run. Asking the pump costs a
-    /// second or two and is the difference between "it is suspended" and "it
-    /// was suspended when we last looked".
-    private func refreshPumpStateIfStale() async {
-        guard let pump = pumpManager else { return }
-        guard Date().timeIntervalSince(pump.lastSync ?? .distantPast) >= Self.pumpStateFreshness else { return }
-        debug(.pump, "Pump state is stale; refreshing before delivery")
-
-        let box = UncheckedBox(value: pump)
-        let queue = processQueue
-        await withTaskGroup(of: Void.self) { group in
-            group.addTask {
-                await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                    let once = ResumeOnce(continuation)
-                    queue.async { box.value.ensureCurrentPumpData { _ in once.resume() } }
-                }
-            }
-            group.addTask {
-                try? await Task.sleep(nanoseconds: UInt64(Self.pumpRefreshTimeout * 1_000_000_000))
-            }
-            await group.next()
-            group.cancelAll()
-        }
-    }
-
     private func verifyStatus() -> Error? {
         guard let pump = pumpManager else {
             return APSError.invalidPumpState(message: String(localized: "Pump not set"))
@@ -700,8 +644,6 @@ final class BaseAPSManager: APSManager, Injectable {
             return
         }
 
-        await refreshPumpStateIfStale()
-
         if let error = verifyStatus() {
             warning(.bolus, "Bolus of \(amount) U not enacted", error: error)
             processError(error)
@@ -863,11 +805,24 @@ final class BaseAPSManager: APSManager, Injectable {
             throw APSError.manualBasalTemp(message: "Loop not possible during the manual basal temp")
         }
 
-        let (rateDecimal, durationInSeconds, smbToDeliver) = try await setValues(determinationID: determinationID)
+        let (rateDecimal, durationInSeconds, smbToDeliver, usable) = try await setValues(determinationID: determinationID)
+
+        if usable {
+            unusableDeterminations = 0
+        } else {
+            unusableDeterminations += 1
+        }
 
         if let rate = rateDecimal, let duration = durationInSeconds {
-            try await performBasal(pump: pump, rate: rate, duration: duration)
-            info(.loop, "Temp basal enacted: \(rate) U/h for \(Int(duration / 60)) min")
+            if shouldWithholdBasal(rate: rate, duration: duration, usable: usable) {
+                info(
+                    .loop,
+                    "Temp basal held back: empty run \(unusableDeterminations) of \(settingsManager.settings.emptyCyclesBeforeBasalFallback)"
+                )
+            } else {
+                try await performBasal(pump: pump, rate: rate, duration: duration)
+                info(.loop, "Temp basal enacted: \(rate) U/h for \(Int(duration / 60)) min")
+            }
         }
 
         // only perform a bolus if smbToDeliver is > 0
@@ -879,7 +834,7 @@ final class BaseAPSManager: APSManager, Injectable {
     }
 
     private func setValues(determinationID: NSManagedObjectID) async throws
-        -> (NSDecimalNumber?, TimeInterval?, NSDecimalNumber?)
+        -> (NSDecimalNumber?, TimeInterval?, NSDecimalNumber?, Bool)
     {
         let context = CoreDataStack.shared.newTaskContext()
         context.name = "setValues"
@@ -890,12 +845,22 @@ final class BaseAPSManager: APSManager, Injectable {
                 let rate = determination?.rate
                 let duration = determination?.duration.flatMap { TimeInterval(truncating: $0) * 60 }
                 let smbToDeliver = determination?.smbToDeliver ?? 0
+                // Without an eventual glucose the figures are an empty default, not a decision.
+                let usable = determination?.eventualBG != nil
 
-                return (rate, duration, smbToDeliver)
+                return (rate, duration, smbToDeliver, usable)
             } catch {
                 throw error
             }
         }
+    }
+
+    /// Zero over zero minutes is both "nothing to say" and "cancel the temp basal".
+    private func shouldWithholdBasal(rate: NSDecimalNumber, duration: TimeInterval, usable: Bool) -> Bool {
+        guard (pumpManager as? PumpBasalFallbackReporting)?.basalFallsBackOnCancel == true else { return false }
+        guard !usable else { return false }
+        guard rate == 0, duration == 0 else { return false }
+        return unusableDeterminations <= settingsManager.settings.emptyCyclesBeforeBasalFallback
     }
 
     private func performBasal(pump: PumpManager, rate: NSDecimalNumber, duration: TimeInterval) async throws {

@@ -14,7 +14,7 @@ import Observation
 import SwiftDate
 import SwiftUI
 import SyaiKit
-import TrioPumpAdapter
+import AdapterTrio
 
 extension Home {
     @Observable final class StateModel: BaseStateModel<Provider> {
@@ -127,9 +127,7 @@ extension Home {
         var isOverrideCancelled: Bool = false
         var preprocessedData: [(id: UUID, forecast: Forecast, forecastValue: ForecastValue)] = []
         var pumpStatusHighlightMessage: String?
-        /// Set while the pump's history is being read. A first sync on a pump
-        /// in service takes minutes, and a screen that says nothing in the
-        /// meantime looks broken.
+        /// Set when a history read has run long enough to look like a hang.
         var historySyncMessage: String?
         var pumpStatusBadgeImage: UIImage?
         var pumpStatusBadgeColor: Color?
@@ -818,6 +816,10 @@ extension Home {
 
         /// Display the eventual status message provided by the manager of the pump
         /// Only display if state is warning or critical message else return nil
+        /// A refresh reads a few records and ends inside this. A first read on a
+        /// pump in service takes minutes.
+        private static let historySyncNotice: TimeInterval = 30
+
         func refreshHistorySync() {
             guard let pump = provider.deviceManager.pumpManager as? TrioPumpManager else {
                 historySyncMessage = nil
@@ -828,7 +830,12 @@ extension Home {
                     self?.historySyncMessage = nil
                     return
                 }
-                let minutes = Int(Date().timeIntervalSince(sync.startedAt) / 60)
+                let elapsed = Date().timeIntervalSince(sync.startedAt)
+                guard elapsed >= Self.historySyncNotice else {
+                    self?.historySyncMessage = nil
+                    return
+                }
+                let minutes = Int(elapsed / 60)
                 self?.historySyncMessage = minutes < 1
                     ? String(localized: "Reading history…")
                     : String(localized: "Reading history, \(minutes) min")

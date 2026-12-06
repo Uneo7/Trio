@@ -54,7 +54,10 @@ extension BasalProfileEditor {
                                 if state.syncInProgress {
                                     ProgressView().padding(.trailing, 10)
                                 }
-                                Text(state.syncInProgress ? "Saving..." : "Save")
+                                // The pump's own account of the write when it
+                                // gives one, so a schedule that takes scores
+                                // of exchanges does not look like a hang.
+                                Text(state.syncProgress ?? (state.syncInProgress ? "Saving..." : "Save"))
                             }
                             .containerRelativeFrame(.horizontal) { width, _ in width * 0.9 }
                             .padding(10)

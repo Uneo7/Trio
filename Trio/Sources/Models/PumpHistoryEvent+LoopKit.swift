@@ -32,6 +32,36 @@ extension EventType {
     }
 }
 
+extension PumpEventStored {
+    /// What this event is called on screen. `type` holds the raw value —
+    /// "PumpSuspend" — so it is never shown as it stands, and an alarm's own
+    /// name is in `note`.
+    var historyLabel: String {
+        if type == EventType.pumpAlarm.rawValue, let note, !note.isEmpty { return note }
+        switch type.flatMap(EventType.init(rawValue:)) {
+        case .pumpSuspend:
+            return String(localized: "Delivery suspended", comment: "Pump event in history")
+        case .pumpResume:
+            return String(localized: "Delivery resumed", comment: "Pump event in history")
+        case .pumpAlarm:
+            return String(localized: "Pump alarm", comment: "Pump event in history")
+        case .nsBatteryChange,
+             .pumpBattery:
+            return String(localized: "Battery changed", comment: "Pump event in history")
+        case .rewind:
+            return String(localized: "Piston rewind", comment: "Pump event in history")
+        case .prime:
+            return String(localized: "Primed", comment: "Pump event in history")
+        case .nsSiteChange:
+            return String(localized: "Site change", comment: "Pump event in history")
+        case .nsInsulinChange:
+            return String(localized: "Insulin change", comment: "Pump event in history")
+        default:
+            return note ?? String(localized: "Pump event", comment: "Pump event in history")
+        }
+    }
+}
+
 extension InsulinType {
     /// Stable string identity for persistence; raw Int values must not be stored.
     var identifier: String {

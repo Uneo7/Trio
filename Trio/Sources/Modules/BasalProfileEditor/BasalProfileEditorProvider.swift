@@ -13,7 +13,18 @@ extension BasalProfileEditor {
         }
 
         var supportedBasalRates: [Decimal]? {
-            deviceManager.pumpManager.map { Self.editorRates($0.supportedBasalRates) }
+            // The schedule's own grid: a scheduled rate is delivered by the
+            // pump, not by whatever stands in for a temp basal, so a floor
+            // that belongs to the latter must not narrow this editor.
+            deviceManager.pumpManager.map { Self.editorRates($0.supportedScheduledBasalRates) }
+        }
+
+        var pumpManager: PumpManager? { deviceManager.pumpManager }
+
+        var minimumScheduleEntryDuration: TimeInterval {
+            // Half an hour with no pump: the long-standing default, and the
+            // finest any supported pump is known to take.
+            deviceManager.pumpManager?.minimumBasalScheduleEntryDuration ?? 30.minutes.timeInterval
         }
 
         static func editorRates(_ supportedBasalRates: [Double]) -> [Decimal] {
