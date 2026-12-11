@@ -247,6 +247,7 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
         // sees that one until onboarding reports it, which onboarding cannot
         // do without it.
         registerPumpSetupEnvironmentFactory()
+        Task { @MainActor in TrioPumpManager.registerLinkRouting() }
         setupPumpManager()
         UIDevice.current.isBatteryMonitoringEnabled = true
 
@@ -268,6 +269,18 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
 
     /// Every link path must share one burn list, or a link spent on one still
     /// looks fresh on another.
+    private func hostBasalProfile() -> [HostBasalEntry] {
+        let entries = storage.retrieve(OpenAPS.Settings.basalProfile, as: [BasalProfileEntry].self)
+            ?? [BasalProfileEntry](from: OpenAPS.defaults(for: OpenAPS.Settings.basalProfile))
+            ?? []
+        return entries.map {
+            HostBasalEntry(
+                startSeconds: $0.minutes * 60,
+                unitsPerHour: Double($0.rate).roundedDouble(toPlaces: 3)
+            )
+        }
+    }
+
     private func registerPumpSetupEnvironmentFactory() {
         guard let intake = resolver?.resolve(PumpSessionIntake.self) else { return }
         let oneShotLinks = intake.oneShotLinks
@@ -278,7 +291,8 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
                 // A link that opened the app is held by the intake until a
                 // setup flow exists to spend it; this is how that flow gets
                 // it. Claiming is destructive, so it reaches one flow once.
-                waitingLinks: { intake.claimWaitingLink() }
+                waitingLinks: { intake.claimWaitingLink() },
+                basalProfile: { [weak self] in self?.hostBasalProfile() ?? [] }
             )
         }
     }
@@ -288,7 +302,8 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
         guard let environment = TrioPumpSetupEnvironmentFactory.live(
             namespace: pump.storageNamespace,
             oneShotLinks: intake.oneShotLinks,
-            waitingLinks: { [weak intake] in intake?.claimWaitingLink() }
+            waitingLinks: { [weak intake] in intake?.claimWaitingLink() },
+            basalProfile: { [weak self] in self?.hostBasalProfile() ?? [] }
         ) else { return }
         pump.setupEnvironment = environment
     }

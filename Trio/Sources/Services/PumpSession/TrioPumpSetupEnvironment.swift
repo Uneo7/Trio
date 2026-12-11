@@ -43,7 +43,8 @@ enum TrioPumpSetupEnvironmentFactory {
     static func live(
         namespace: String,
         oneShotLinks: OneShotLinks,
-        waitingLinks: (@Sendable() -> URL?)? = nil
+        waitingLinks: (@Sendable() -> URL?)? = nil,
+        basalProfile: (@Sendable() -> [HostBasalEntry])? = nil
     ) -> LivePumpSetupEnvironment? {
         guard let driverInfo = YpsoDriver.info else { return nil }
 
@@ -89,7 +90,8 @@ enum TrioPumpSetupEnvironmentFactory {
             // already a server key for this pump" is answered from the
             // keystore that would hold it rather than guessed.
             crypto: crypto,
-            waitingLinks: waitingLinks
+            waitingLinks: waitingLinks,
+            basalProfile: basalProfile
         )
     }
 }

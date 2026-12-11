@@ -11,15 +11,11 @@ protocol TrioPumpCapabilities {
 
     /// How far the running command has got. Nil when nothing runs.
     func pumpCommandProgress() async -> PumpCommandProgress?
-
-    /// When the running history read started. Nil when no read runs.
-    func historySyncStartedAt() async -> Date?
 }
 
 extension TrioPumpCapabilities {
     var supportedScheduledBasalRates: [Double]? { nil }
     func pumpCommandProgress() async -> PumpCommandProgress? { nil }
-    func historySyncStartedAt() async -> Date? { nil }
 }
 
 /// How far a command has got, in exchanges rather than in percent: the total
