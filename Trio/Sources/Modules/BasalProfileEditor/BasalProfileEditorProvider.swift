@@ -16,7 +16,7 @@ extension BasalProfileEditor {
             // The schedule's own grid: a scheduled rate is delivered by the
             // pump, not by whatever stands in for a temp basal, so a floor
             // that belongs to the latter must not narrow this editor.
-            deviceManager.pumpManager.map { Self.editorRates($0.supportedScheduledBasalRates) }
+            (deviceManager.pumpManager as? TrioPumpCapabilities)?.supportedScheduledBasalRates.map { Self.editorRates($0) }
         }
 
         var pumpManager: PumpManager? { deviceManager.pumpManager }

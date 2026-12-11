@@ -1,5 +1,5 @@
 {
-  "originHash" : "98bd39a1d8bc600418fa809fe8ad72649a2405a0d8df0b9cb96dfadd31b4d738",
+  "originHash" : "c41613e731de50f5a2a256fea930475e75c697ca4fe5e7cc731855f9a8ddbff5",
   "pins" : [
     {
       "identity" : "abseil-cpp-binary",
@@ -242,15 +242,6 @@
       "state" : {
         "revision" : "81558271e243f8f47dfe8e9fdd55f3c2b5413f68",
         "version" : "1.37.0"
-      }
-    },
-    {
-      "identity" : "swift-sodium",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/jedisct1/swift-sodium",
-      "state" : {
-        "revision" : "cfd195c76882aa9b997560ca7cb95d72fbf5db00",
-        "version" : "0.11.0"
       }
     },
     {

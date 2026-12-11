@@ -1,9 +1,9 @@
+import AdapterTrio
 import BackgroundTasks
 import CoreData
 import Foundation
 import SwiftUI
 import Swinject
-import AdapterTrio
 import YpsoKit
 
 extension Foundation.Notification.Name {

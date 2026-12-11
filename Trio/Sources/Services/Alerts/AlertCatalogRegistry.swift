@@ -159,7 +159,32 @@ private extension AlertCatalogRegistry {
         addEntry("OpenSourceAidPump", "alarm.batteryLow", .timeSensitive, "Low Pump Battery", "Battery", .pumpBatteryLow),
         addEntry("OpenSourceAidPump", "alarm.batteryEmpty", .critical, "Empty Pump Battery", "Battery", .pumpBatteryEmpty),
         addEntry("OpenSourceAidPump", "alarm.autoOff", .critical, "Pump Switched Off", "Hardware", .deviceShutdownImminent),
-        addEntry("OpenSourceAidPump", "alarm.noDelivery", .critical, "No Delivery", "Delivery", .hardwareFault)
+        addEntry("OpenSourceAidPump", "alarm.noDelivery", .critical, "No Delivery", "Delivery", .hardwareFault),
+        addEntry(
+            "OpenSourceAidPump", "alarm.batteryRemoved", .critical,
+            "Pump Battery Removed", "Battery", .pumpBatteryEmpty
+        ),
+        addEntry(
+            "OpenSourceAidPump", "alarm.batteryRejected", .critical,
+            "Pump Battery Refused", "Battery", .pumpBatteryEmpty
+        ),
+        addEntry(
+            "OpenSourceAidPump", "alarm.lipoDischarged", .critical,
+            "Backup Battery Empty", "Battery", .pumpBatteryEmpty
+        ),
+        addEntry("OpenSourceAidPump", "alarm.noCartridge", .critical, "No Reservoir", "Reservoir", .reservoirEmpty),
+        addEntry("OpenSourceAidPump", "alarm.deviceError", .critical, "Pump Fault", "Hardware", .hardwareFault),
+        addEntry("OpenSourceAidPump", "alarm.userTest", .active, "Alarm Test", "Hardware", .unspecified),
+        addEntry("OpenSourceAidPump", "alarm.rewindFailed", .timeSensitive, "Rewind Failed", "Hardware", .hardwareFault),
+        addEntry("OpenSourceAidPump", "alarm.primeFailed", .timeSensitive, "Priming Failed", "Hardware", .hardwareFault),
+        addEntry("OpenSourceAidPump", "alarm.endOfLife", .critical, "Pump End Of Life", "Lifecycle", .deviceExpired),
+        addEntry("OpenSourceAidPump", "alarm.bolusCancelled", .timeSensitive, "Bolus Stopped", "Delivery", .unspecified),
+        addEntry(
+            "OpenSourceAidPump", "alarm.tempBasalEnded", .active,
+            "Temporary Basal Rate Ended", "Delivery", .unspecified
+        ),
+        addEntry("OpenSourceAidPump", "alarm.pumpStopped", .critical, "Pump Stopped", "Delivery", .hardwareFault),
+        addEntry("OpenSourceAidPump", "alarm.bleFailed", .timeSensitive, "Bluetooth Problem", "Connectivity", .unspecified)
     ]
 }
 

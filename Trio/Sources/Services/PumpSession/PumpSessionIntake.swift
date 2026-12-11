@@ -1,9 +1,9 @@
+import AdapterTrio
 import Combine
 import Foundation
 // The generated model, by name: Trio has a `Config` of its own, and the one an
 // engine takes is `OsaidBindings.Config`.
 import OsaidBindings
-import AdapterTrio
 import Swinject
 import YpsoKit
 

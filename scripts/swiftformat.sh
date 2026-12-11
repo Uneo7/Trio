@@ -120,9 +120,7 @@ trailingClosures \
 --exclude OmnipodKit \
 --exclude LibreLoop \
 --exclude RoundWhiteDiscKit \
---exclude PumpHostKit \
---exclude TrioPumpAdapter \
---exclude YpsoKitUI \
+--exclude AdapterTrio \
 --exclude AccuChekKit \
 --exclude EversenseKit \
 --exclude SyaiKit

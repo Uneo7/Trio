@@ -123,8 +123,6 @@ final class BaseAPSManager: APSManager, Injectable {
     private let therapyProfileManagerLock = NSLock()
     private var resolvedTherapyProfileManager: TherapyProfileManager?
 
-    /// Algorithm runs in a row that decided nothing.
-    private var unusableDeterminations = 0
     @Injected() private var storage: FileStorage!
     @Injected() private var pumpHistoryStorage: PumpHistoryStorage!
     @Injected() private var carbsStorage: CarbsStorage!
@@ -556,9 +554,11 @@ final class BaseAPSManager: APSManager, Injectable {
             }
 
             if let determination = determination {
+                let whyNoForecast = determination.eventualBG == nil ? ", reason: \(determination.reason)" : ""
                 info(
                     .loop,
-                    "Determination: eventual BG \(determination.eventualBG.map { "\($0) mg/dL" } ?? "none"), temp basal \(determination.rate.map { "\($0) U/h for \(determination.duration ?? 0) min" } ?? "none"), SMB \(determination.units ?? 0) U"
+                    "Determination: eventual BG \(determination.eventualBG.map { "\($0) mg/dL" } ?? "none"), temp basal \(determination.rate.map { "\($0) U/h for \(determination.duration ?? 0) min" } ?? "none"), SMB \(determination.units ?? 0) U" +
+                        whyNoForecast
                 )
                 // Capture weak self in closure
                 await MainActor.run { [weak self] in
@@ -805,24 +805,11 @@ final class BaseAPSManager: APSManager, Injectable {
             throw APSError.manualBasalTemp(message: "Loop not possible during the manual basal temp")
         }
 
-        let (rateDecimal, durationInSeconds, smbToDeliver, usable) = try await setValues(determinationID: determinationID)
-
-        if usable {
-            unusableDeterminations = 0
-        } else {
-            unusableDeterminations += 1
-        }
+        let (rateDecimal, durationInSeconds, smbToDeliver) = try await setValues(determinationID: determinationID)
 
         if let rate = rateDecimal, let duration = durationInSeconds {
-            if shouldWithholdBasal(rate: rate, duration: duration, usable: usable) {
-                info(
-                    .loop,
-                    "Temp basal held back: empty run \(unusableDeterminations) of \(settingsManager.settings.emptyCyclesBeforeBasalFallback)"
-                )
-            } else {
-                try await performBasal(pump: pump, rate: rate, duration: duration)
-                info(.loop, "Temp basal enacted: \(rate) U/h for \(Int(duration / 60)) min")
-            }
+            try await performBasal(pump: pump, rate: rate, duration: duration)
+            info(.loop, "Temp basal enacted: \(rate) U/h for \(Int(duration / 60)) min")
         }
 
         // only perform a bolus if smbToDeliver is > 0
@@ -834,7 +821,7 @@ final class BaseAPSManager: APSManager, Injectable {
     }
 
     private func setValues(determinationID: NSManagedObjectID) async throws
-        -> (NSDecimalNumber?, TimeInterval?, NSDecimalNumber?, Bool)
+        -> (NSDecimalNumber?, TimeInterval?, NSDecimalNumber?)
     {
         let context = CoreDataStack.shared.newTaskContext()
         context.name = "setValues"
@@ -845,22 +832,11 @@ final class BaseAPSManager: APSManager, Injectable {
                 let rate = determination?.rate
                 let duration = determination?.duration.flatMap { TimeInterval(truncating: $0) * 60 }
                 let smbToDeliver = determination?.smbToDeliver ?? 0
-                // Without an eventual glucose the figures are an empty default, not a decision.
-                let usable = determination?.eventualBG != nil
-
-                return (rate, duration, smbToDeliver, usable)
+                return (rate, duration, smbToDeliver)
             } catch {
                 throw error
             }
         }
-    }
-
-    /// Zero over zero minutes is both "nothing to say" and "cancel the temp basal".
-    private func shouldWithholdBasal(rate: NSDecimalNumber, duration: TimeInterval, usable: Bool) -> Bool {
-        guard (pumpManager as? PumpBasalFallbackReporting)?.basalFallsBackOnCancel == true else { return false }
-        guard !usable else { return false }
-        guard rate == 0, duration == 0 else { return false }
-        return unusableDeterminations <= settingsManager.settings.emptyCyclesBeforeBasalFallback
     }
 
     private func performBasal(pump: PumpManager, rate: NSDecimalNumber, duration: TimeInterval) async throws {

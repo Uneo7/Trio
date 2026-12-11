@@ -1,10 +1,10 @@
+import AdapterTrio
 import Combine
 import Foundation
 import LoopKit
 import LoopKitUI
 import SwiftDate
 import SwiftUI
-import AdapterTrio
 import YpsoKit
 
 extension PumpConfig {

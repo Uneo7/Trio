@@ -1,4 +1,5 @@
 import AccuChekKit
+import AdapterTrio
 import CGMBLEKit
 import CGMBLEKitUI
 import Combine
@@ -14,7 +15,6 @@ import Observation
 import SwiftDate
 import SwiftUI
 import SyaiKit
-import AdapterTrio
 
 extension Home {
     @Observable final class StateModel: BaseStateModel<Provider> {
@@ -818,19 +818,19 @@ extension Home {
         /// Only display if state is warning or critical message else return nil
         /// A refresh reads a few records and ends inside this. A first read on a
         /// pump in service takes minutes.
-        private static let historySyncNotice: TimeInterval = 30
+        private static let historySyncNotice: TimeInterval = 15
 
         func refreshHistorySync() {
-            guard let pump = provider.deviceManager.pumpManager as? TrioPumpManager else {
+            guard let pump = provider.deviceManager.pumpManager as? TrioPumpCapabilities else {
                 historySyncMessage = nil
                 return
             }
             Task { @MainActor [weak self] in
-                guard let sync = await pump.historySync() else {
+                guard let startedAt = await pump.historySyncStartedAt() else {
                     self?.historySyncMessage = nil
                     return
                 }
-                let elapsed = Date().timeIntervalSince(sync.startedAt)
+                let elapsed = Date().timeIntervalSince(startedAt)
                 guard elapsed >= Self.historySyncNotice else {
                     self?.historySyncMessage = nil
                     return

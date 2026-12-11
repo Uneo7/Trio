@@ -94,7 +94,7 @@ extension BasalProfileEditor {
 
         var unsupportedRatesWarning: some View {
             Text(
-                "Some basal rates of this schedule are not rates your pump supports. Each is shown as the nearest supported rate. Check them before you save."
+                "Your pump does not have some of these rates. Each shows the nearest it has."
             )
             .bold()
             .frame(maxWidth: .infinity, alignment: .leading)

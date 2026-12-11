@@ -1,8 +1,8 @@
+import AdapterTrio
 import Foundation
 // The generated model, by name: Trio has a `Config` of its own, and the one an
 // engine takes is `OsaidBindings.Config`.
 import OsaidBindings
-import AdapterTrio
 import YpsoKit
 
 /// The half of the pump driver's UI seam the app owns.

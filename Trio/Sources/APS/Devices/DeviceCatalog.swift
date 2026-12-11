@@ -1,6 +1,11 @@
 // The *UI modules are imported for the CGMManagerUI/PumpManagerUI conformances they declare; without them the
 // manager types in this file are not usable as picker entries.
 import AccuChekKit
+import AdapterTrio
+// Same reason as the *UI imports above: `TrioPumpAdapterUI` is where `TrioPumpManager`'s `PumpManagerUI`
+// conformance lives. It is a target of its own because `LoopKitUI` cannot build for macOS, which would cost
+// the adapter its ability to be tested with plain `swift test`.
+import AdapterTrioUI
 import CGMBLEKit
 import CGMBLEKitUI
 import DanaKit
@@ -24,11 +29,6 @@ import ObjectiveC
 import OmnipodKit
 import SyaiKit
 import SyaiKitUI
-import AdapterTrio
-// Same reason as the *UI imports above: `TrioPumpAdapterUI` is where `TrioPumpManager`'s `PumpManagerUI`
-// conformance lives. It is a target of its own because `LoopKitUI` cannot build for macOS, which would cost
-// the adapter its ability to be tested with plain `swift test`.
-import AdapterTrioUI
 import UIKit
 import YpsoKit
 

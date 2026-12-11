@@ -198,7 +198,7 @@ extension BasalProfileEditor {
             guard let pump = provider?.pumpManager else { return }
             Task { @MainActor [weak self] in
                 while self?.syncInProgress == true {
-                    let progress = await pump.commandProgress
+                    let progress = await (pump as? TrioPumpCapabilities)?.pumpCommandProgress()
                     guard self?.syncInProgress == true else { break }
                     self?.syncProgress = progress.map {
                         String(localized: "Writing to the pump — \($0.steps) exchanges")
