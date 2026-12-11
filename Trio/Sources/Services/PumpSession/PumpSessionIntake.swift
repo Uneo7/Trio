@@ -16,7 +16,7 @@ import YpsoKit
 enum PumpLinkKind: Equatable {
     /// `trio://pump-session?v=1&d=…` — a pairing produced elsewhere.
     case session
-    /// `pendora://session?d=…&k=…` — a server key, for pairing offline.
+    /// A server key, for pairing offline.
     case serverKey
 }
 
@@ -72,7 +72,7 @@ protocol PumpSessionIntake: AnyObject, Sendable {
     func discardWaitingLink()
 
     /// Import whatever is waiting. A session link needs the pump the user
-    /// picked; a Pendora link names its own pump, and that name wins.
+    /// picked; a server-key link names its own pump, and that name wins.
     func importWaitingLink(pumpSerial: String) async throws -> PumpImportOutcome
 
     /// Import a pairing from a file the user picked, opening and closing
@@ -123,7 +123,7 @@ final class BasePumpSessionIntake: PumpSessionIntake, Injectable, @unchecked Sen
 
     @discardableResult func offer(_ url: URL) -> Bool {
         let kind: PumpLinkKind
-        if PendoraSessionLink.looksLikeOne(url) {
+        if TrioPumpManager.kitLinks?.looksLikeServerKeyLink(url) == true {
             kind = .serverKey
         } else if TrioSessionLinkFormat.looksLikeOne(url) {
             kind = .session
@@ -165,19 +165,11 @@ final class BasePumpSessionIntake: PumpSessionIntake, Injectable, @unchecked Sen
         let serial = pumpSerial.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let url = takePendingLink() else { throw PumpSessionIntakeError.noLinkWaiting }
 
-        if PendoraSessionLink.looksLikeOne(url) {
+        if let links = TrioPumpManager.kitLinks, links.looksLikeServerKeyLink(url) {
             // Which pump the link is for comes from the bundle, so the keystore
             // namespace follows it. `inspect` files nothing and burns nothing.
-            let probe = PendoraLinkIntake(
-                importer: ServerKeyImport(crypto: cryptoProvider(for: serial)),
-                once: oneShotLinks
-            )
-            let named = try await probe.inspect(link: url)
-            let intake = PendoraLinkIntake(
-                importer: ServerKeyImport(crypto: cryptoProvider(for: named.serial)),
-                once: oneShotLinks
-            )
-            return .serverKey(try await intake.take(link: url))
+            let named = try await links.inspectServerKeyLink(url, serial: serial)
+            return .serverKey(try await links.importServerKeyLink(url, serial: named.serial))
         }
 
         guard !serial.isEmpty else { throw PumpSessionIntakeError.pumpNotChosen }
@@ -206,7 +198,7 @@ final class BasePumpSessionIntake: PumpSessionIntake, Injectable, @unchecked Sen
     /// A `PumpIdentity` to check the pairing against, where the serial the
     /// user gave is one a session blob can carry. A serial that is not a
     /// number is still a fine keychain namespace and a fine key for the
-    /// Pendora bundle, so it is simply not checked here.
+    /// bundle, so it is simply not checked here.
     private func identity(forSerial serial: String) -> PumpIdentity? {
         guard let numeric = UInt32(serial) else { return nil }
         return PumpIdentity(serial: numeric)

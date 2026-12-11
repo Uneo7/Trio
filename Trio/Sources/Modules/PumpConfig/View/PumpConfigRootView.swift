@@ -156,12 +156,3 @@ extension PumpConfig {
         }
     }
 }
-
-/// Puts the driver's hand-over screen around this one, when a link raised it.
-private struct PumpLinkHandoverModifier: ViewModifier {
-    let wrap: ((AnyView) -> AnyView)?
-
-    func body(content: Content) -> some View {
-        if let wrap { wrap(AnyView(content)) } else { AnyView(content) }
-    }
-}

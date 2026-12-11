@@ -1,10 +1,11 @@
 import AdapterTrio
+import LoopKitUI
+import AdapterTrioUI
 import BackgroundTasks
 import CoreData
 import Foundation
 import SwiftUI
 import Swinject
-import YpsoKit
 
 extension Foundation.Notification.Name {
     static let initializationCompleted = Foundation.Notification.Name("initializationCompleted")
@@ -37,9 +38,9 @@ extension Foundation.Notification.Name {
     let initState = InitState()
 
     @State private var appState = AppState()
-    /// The pump hand-over drawer, raised by a `pendora://` link over whatever
+    /// The pump hand-over drawer, raised by a link over whatever
     /// is showing. It opens no screen of its own.
-    @State private var pumpHandover: PendoraHandoverViewModel?
+    @State private var pumpHandover: ((AnyView) -> AnyView)?
     @State private var developmentBranchAlerter = DevelopmentBranchAlerter.shared
     @State private var showLoadingView = true
     @State private var showLoadingError = false
@@ -133,9 +134,7 @@ extension Foundation.Notification.Name {
     }
 
     init() {
-        // Which driver the adapter is for. Set before any pump manager is
-        // restored, since the session is built from it.
-        TrioPumpManager.selection = YpsoDriver.selection
+        TrioPumpKits.register()
         TrioLogger.install(AppLogStore.shared)
         FileProtectionFixer.fixFlagFileProtectionForPropertyPersistentFlags() // TODO: ‼️ REMOVE ME BEFORE PUBLIC BETA / RELEASE
 
@@ -383,7 +382,7 @@ extension Foundation.Notification.Name {
                         .environmentObject(Icons())
                         // The hand-over is one drawer over whatever is showing;
                         // it opens no screen of its own.
-                        .pendoraDrawer(pumpHandover)
+                        .modifier(PumpLinkHandoverModifier(wrap: pumpHandover))
                         .onOpenURL(perform: handleURL)
                 }
             }
@@ -560,7 +559,7 @@ extension Foundation.Notification.Name {
 
     private func handleURL(_ url: URL) {
         // A pairing or a pump key arriving from outside the app — a
-        // `trio://pump-session` or a `pendora://session` link — is recognised
+        // a pairing or a server-key link — is recognised
         // by the app's one intake, which holds it in memory, never renders it
         // and shares a single `OneShotLinks` with the pump driver's own setup
         // environment (see `TrioPumpSetupEnvironmentFactory`). Whichever path
@@ -578,28 +577,24 @@ extension Foundation.Notification.Name {
         // and re-present the very flow about to receive the URL.
         //
         // The pump screen then opens that driver's flow itself — see
-        // `PumpConfig.StateModel.openYpsoFlowForWaitingLink()` — rather than
+        // `PumpConfig.StateModel.openFlowForWaitingLink()` — rather than
         // the device picker, and the flow claims the held link from the intake
         // as it appears. A link that arrived before any of those screens
         // existed therefore lands on the step that spends it instead of on an
         // offer to add a pump the user already has.
         if let intake = resolver.resolve(PumpSessionIntake.self), intake.offer(url) {
             if intake.waitingLink.value == .serverKey, let claimed = intake.claimWaitingLink() {
-                let pump = (resolver.resolve(APSManager.self)?.pumpManager as? TrioPumpManager)
-                    ?? TrioPumpManager(rawState: [:])
-                if let pump {
+                if let make = PumpLinkRouting.makeHandover {
                     var configured = resolver.resolve(APSManager.self)
                     Task { @MainActor in
-                        let model = PendoraHandoverViewModel(pump: pump) {
-                            // The link can arrive before the app has any pump
-                            // at all; a successful pairing is what makes this
-                            // one Trio's.
-                            if configured?.pumpManager !== pump {
-                                configured?.pumpManager = pump
+                        // The link can arrive before the app has any pump at
+                        // all; a successful pairing is what makes this one
+                        // Trio's.
+                        pumpHandover = make(claimed, configured?.pumpManager) { paired in
+                            if configured?.pumpManager !== paired {
+                                configured?.pumpManager = paired as? PumpManagerUI
                             }
                         }
-                        model.accept(link: claimed)
-                        pumpHandover = model
                     }
                     return
                 }

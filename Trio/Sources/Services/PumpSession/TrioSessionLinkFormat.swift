@@ -48,7 +48,7 @@ struct TrioSessionLinkFormat: SessionTransferFormat {
         else { return "trio" }
         for type in types {
             guard let schemes = type["CFBundleURLSchemes"] as? [String] else { continue }
-            for scheme in schemes where scheme.lowercased() != PendoraSessionLink.scheme {
+            for scheme in schemes where scheme.lowercased() != TrioPumpManager.kitLinks?.serverKeyScheme {
                 return scheme
             }
         }

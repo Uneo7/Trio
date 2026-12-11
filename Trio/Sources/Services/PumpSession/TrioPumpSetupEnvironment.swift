@@ -46,7 +46,7 @@ enum TrioPumpSetupEnvironmentFactory {
         waitingLinks: (@Sendable() -> URL?)? = nil,
         basalProfile: (@Sendable() -> [HostBasalEntry])? = nil
     ) -> LivePumpSetupEnvironment? {
-        guard let driverInfo = YpsoDriver.info else { return nil }
+        guard let driverInfo = YpsoDriver.info, let links = TrioPumpManager.kitLinks else { return nil }
 
         // One keychain namespace per pump, and one key store object, so the
         // protection the screens report is the protection this store actually
@@ -82,7 +82,7 @@ enum TrioPumpSetupEnvironmentFactory {
             driverInfo: driverInfo,
             transport: transport,
             sessionImport: sessionImport,
-            serverKeys: PendoraLinkIntake(importer: ServerKeyImport(crypto: crypto), once: oneShotLinks),
+            serverKeys: links.serverKeyIntake(namespace: namespace, once: oneShotLinks),
             format: TrioSessionLinkFormat(),
             protection: keys.protection,
             once: oneShotLinks,

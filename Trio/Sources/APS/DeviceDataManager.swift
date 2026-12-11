@@ -1,4 +1,5 @@
 import AdapterTrio
+import AdapterTrioUI
 import Combine
 import CoreData
 import DanaKit
@@ -247,6 +248,9 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
         // sees that one until onboarding reports it, which onboarding cannot
         // do without it.
         registerPumpSetupEnvironmentFactory()
+        if let intake = resolver.resolve(PumpSessionIntake.self) {
+            TrioPumpKits.registerLinks(once: intake.oneShotLinks)
+        }
         Task { @MainActor in TrioPumpManager.registerLinkRouting() }
         setupPumpManager()
         UIDevice.current.isBatteryMonitoringEnabled = true
@@ -768,6 +772,8 @@ extension PumpManager {
             return minimed.state.lastReservoirReading.map { Decimal($0.units) }
         case let mock as MockPumpManager:
             return Decimal(mock.state.reservoirUnitsRemaining)
+        case let adapter as TrioPumpManager:
+            return adapter.reservoirUnits.map { Decimal($0) }
         default:
             return nil
         }

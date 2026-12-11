@@ -30,7 +30,6 @@ import OmnipodKit
 import SyaiKit
 import SyaiKitUI
 import UIKit
-import YpsoKit
 
 /// Single source of truth for every CGM and pump Trio can pair with.
 ///
@@ -57,6 +56,11 @@ enum DeviceManufacturer: CaseIterable {
     case ypsomed
     case otherSources
     case simulator
+
+    /// The manufacturer a pump kit names, or `otherSources` when none matches.
+    static func named(_ identifier: String) -> DeviceManufacturer {
+        allCases.first { "\($0)" == identifier } ?? .otherSources
+    }
 
     /// Brand names are deliberately not localized; only the two synthetic groups are.
     var displayName: String {
@@ -478,10 +482,13 @@ extension DeviceCatalog {
         PumpCatalogEntry(
             TrioPumpManager.self,
             id: TrioPumpManager.pluginIdentifier,
-            manufacturer: .ypsomed,
-            name: "YpsoPump",
-            supportedModels: [ypsoPumpSubtitle],
-            icon: .packageBundle(bundle: YpsoArtwork.bundle, asset: "YpsoPumpPhoto"),
+            manufacturer: .named(TrioPumpManager.kit?.manufacturerIdentifier ?? ""),
+            name: TrioPumpManager.kit?.name ?? "Pump",
+            supportedModels: [adapterPumpSubtitle],
+            icon: .packageBundle(
+                bundle: TrioPumpManager.kit?.artworkBundle ?? .main,
+                asset: TrioPumpManager.kit?.artworkAsset ?? ""
+            ),
             basalCapability: BasalRateCapability(supportedRates: TrioPumpManager.onboardingSupportedBasalRates),
             reportsRewindEvents: true
         ),
@@ -502,17 +509,17 @@ extension DeviceCatalog {
 extension DeviceCatalog {
     static let cgmManagerEntries: [CGMCatalogEntry] = cgms.filter { $0.managerType != nil }
 
-    /// What the YpsoPump entry says it can do, taken from what was actually
+    /// What the adapter's entry says it can do, taken from what was actually
     /// compiled in rather than from a constant that can drift away from it.
-    private static var ypsoPumpSubtitle: String {
+    private static var adapterPumpSubtitle: String {
         TrioPumpManager.deliveryIsBuiltIn
             ? String(
                 localized: "Insulin delivery",
-                comment: "Device picker sub-line for a YpsoPump build that can deliver insulin"
+                comment: "Device picker sub-line for a build that can deliver insulin"
             )
             : String(
                 localized: "Status and history only",
-                comment: "Device picker sub-line for a YpsoPump build that cannot deliver insulin"
+                comment: "Device picker sub-line for a build that cannot deliver insulin"
             )
     }
 
