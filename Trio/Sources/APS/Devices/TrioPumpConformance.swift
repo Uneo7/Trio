@@ -4,9 +4,7 @@ import AdapterTrioUI
 import SwiftUI
 
 extension TrioPumpManager: TrioPumpCapabilities {
-    var supportedScheduledBasalRates: [Double]? {
-        (self as TrioPumpManager).supportedScheduledBasalRates
-    }
+    var supportedScheduledBasalRates: [Double]? { scheduledBasalRates }
 
     func pumpCommandProgress() async -> Trio.PumpCommandProgress? {
         guard let progress = await commandProgress else { return nil }
