@@ -222,13 +222,8 @@ final class BasePumpSessionIntake: PumpSessionIntake, Injectable, @unchecked Sen
             crypto: cryptoProvider(for: serial)
         )
         // The confirmation step is three loads and an unwrap — no radio is
-        // involved — and the address is not known until the blob has been
-        // read, which happens inside the import itself.
-        let config = OsaidBindings.Config(
-            address: nil,
-            utcOffsetSecs: Int32(TimeZone.current.secondsFromGMT()),
-            tempBasal: .emulateAbsolute
-        )
+        // involved.
+        let config = OsaidBindings.Config(utcOffsetSecs: Int32(TimeZone.current.secondsFromGMT()))
         return try YpsoDriver.sessionImport(services: services, config: config)
     }
 }

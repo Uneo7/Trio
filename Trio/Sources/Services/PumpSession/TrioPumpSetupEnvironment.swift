@@ -66,14 +66,10 @@ enum TrioPumpSetupEnvironmentFactory {
             store: KeychainStore(namespace: namespace),
             crypto: crypto
         )
-        // The address is not known until a blob has been read, which happens
-        // inside the import itself; the confirmation step builds a fresh
-        // engine from this and checks it comes up paired.
-        let config = OsaidBindings.Config(
-            address: nil,
-            utcOffsetSecs: Int32(TimeZone.current.secondsFromGMT()),
-            tempBasal: .emulateAbsolute
-        )
+        // The confirmation step builds a fresh engine from this and checks it
+        // comes up paired. Nothing this pump alone has is set here: the
+        // import reads a blob, it does not deliver.
+        let config = OsaidBindings.Config(utcOffsetSecs: Int32(TimeZone.current.secondsFromGMT()))
         guard let sessionImport = try? YpsoDriver.sessionImport(services: services, config: config) else {
             return nil
         }
