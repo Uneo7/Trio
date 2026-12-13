@@ -69,7 +69,11 @@ enum TrioPumpSetupEnvironmentFactory {
         // The confirmation step builds a fresh engine from this and checks it
         // comes up paired. Nothing this pump alone has is set here: the
         // import reads a blob, it does not deliver.
-        let config = OsaidBindings.Config(utcOffsetSecs: Int32(TimeZone.current.secondsFromGMT()))
+        let config = OsaidBindings.DriverConfig.ypso(OsaidBindings.YpsoConfig(
+            shared: OsaidBindings.Config(utcOffsetSecs: Int32(TimeZone.current.secondsFromGMT())),
+            tempBasal: .emulateAbsolute,
+            bolusSpeedId: 0
+        ))
         guard let sessionImport = try? YpsoDriver.sessionImport(services: services, config: config) else {
             return nil
         }

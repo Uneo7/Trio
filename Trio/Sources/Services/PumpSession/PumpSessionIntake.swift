@@ -223,7 +223,11 @@ final class BasePumpSessionIntake: PumpSessionIntake, Injectable, @unchecked Sen
         )
         // The confirmation step is three loads and an unwrap — no radio is
         // involved.
-        let config = OsaidBindings.Config(utcOffsetSecs: Int32(TimeZone.current.secondsFromGMT()))
+        let config = OsaidBindings.DriverConfig.ypso(OsaidBindings.YpsoConfig(
+            shared: OsaidBindings.Config(utcOffsetSecs: Int32(TimeZone.current.secondsFromGMT())),
+            tempBasal: .emulateAbsolute,
+            bolusSpeedId: 0
+        ))
         return try YpsoDriver.sessionImport(services: services, config: config)
     }
 }
