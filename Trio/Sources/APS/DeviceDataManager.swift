@@ -249,9 +249,6 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
         // do without it.
         registerPumpSetupEnvironmentFactory()
         if let intake = resolver.resolve(PumpSessionIntake.self) {
-            TrioPumpManager.eraseStoredHistory = { [weak self] in
-                try await self?.pumpHistoryStorage.deleteAllPumpEvents()
-            }
             TrioPumpKits.registerLinks(once: intake.oneShotLinks)
         }
         Task { @MainActor in TrioPumpManager.registerLinkRouting() }

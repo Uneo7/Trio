@@ -19,9 +19,6 @@ protocol PumpHistoryStorage {
     func getPumpHistoryNotYetUploadedToNightscout() async throws -> [NightscoutTreatment]
     func getPumpHistoryNotYetUploadedToHealth() async throws -> [PumpHistoryEvent]
     func getPumpHistoryNotYetUploadedToTidepool() async throws -> [PumpHistoryEvent]
-    /// Erase every stored pump event, so the next sync files the pump's own
-    /// log from nothing. The pairing is untouched.
-    func deleteAllPumpEvents() async throws
 }
 
 final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
@@ -301,22 +298,6 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
         default:
             // non-dose rows have no revisable payload
             event.isMutable = dose.isMutable
-        }
-    }
-
-    func deleteAllPumpEvents() async throws {
-        let context = CoreDataStack.shared.newTaskContext()
-        try await context.perform {
-            let request: NSFetchRequest<NSFetchRequestResult> = PumpEventStored.fetchRequest()
-            let delete = NSBatchDeleteRequest(fetchRequest: request)
-            delete.resultType = .resultTypeObjectIDs
-            let result = try context.execute(delete) as? NSBatchDeleteResult
-            if let ids = result?.result as? [NSManagedObjectID] {
-                NSManagedObjectContext.mergeChanges(
-                    fromRemoteContextSave: [NSDeletedObjectsKey: ids],
-                    into: [CoreDataStack.shared.persistentContainer.viewContext]
-                )
-            }
         }
     }
 
