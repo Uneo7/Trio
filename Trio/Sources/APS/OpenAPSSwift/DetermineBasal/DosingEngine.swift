@@ -802,7 +802,13 @@ enum DosingEngine {
             // Intentional deviation from oref JS (basal * durationReq / 30) as that formula is,
             // inverted, so a longer required suspension gets a higher rate instead of a lower one.
             // See https://github.com/nightscout/Trio/issues/1359
-            smbLowTempRequired = (basal * (30 - durationRequired) / 30).jsRounded(scale: 2)
+            // Rounded onto the pump's own rate table: this is the one rate
+            // determine-basal sets without going through setTempBasal, and a
+            // rate that is not on the table is refused at enactment.
+            smbLowTempRequired = TempBasalFunctions.roundBasal(
+                profile: profile,
+                basalRate: (basal * (30 - durationRequired) / 30).jsRounded(scale: 2)
+            )
             durationRequired = 30
         }
 
