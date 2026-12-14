@@ -34,7 +34,7 @@ extension PumpConfig {
                             Button {
                                 state.setupPump = true
                             } label: {
-                                HStack {
+                                HStack(spacing: 16) {
                                     Image(uiImage: pumpState.image ?? UIImage())
                                         .resizable()
                                         .scaledToFit()
