@@ -22,7 +22,6 @@ extension PumpConfig {
         /// The hand-over drawer, when a server-key link raised one.
         @Published var handover: ((AnyView) -> AnyView)?
 
-
         override func subscribe() {
             // A pairing or key link that arrived from outside the app. It is
             // for this pump and no other, so it opens that driver's own flow

@@ -59,7 +59,7 @@ enum DeviceManufacturer: CaseIterable {
 
     /// The manufacturer a pump kit names, or `otherSources` when none matches.
     static func named(_ identifier: String) -> DeviceManufacturer {
-        allCases.first { "\($0)" == identifier } ?? .otherSources
+        allCases.first { identifier == "\($0)" } ?? .otherSources
     }
 
     /// Brand names are deliberately not localized; only the two synthetic groups are.

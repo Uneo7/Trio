@@ -1,6 +1,6 @@
 import AdapterTrio
-import Foundation
 import AdapterTrioUI
+import Foundation
 import SwiftUI
 
 extension TrioPumpManager: TrioPumpCapabilities {

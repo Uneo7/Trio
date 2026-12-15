@@ -1,9 +1,9 @@
 import AdapterTrio
-import LoopKitUI
 import AdapterTrioUI
 import BackgroundTasks
 import CoreData
 import Foundation
+import LoopKitUI
 import SwiftUI
 import Swinject
 

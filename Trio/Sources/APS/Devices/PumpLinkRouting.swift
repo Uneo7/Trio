@@ -4,8 +4,7 @@ import SwiftUI
 
 /// Where a driver leaves what Trio needs to send it a link that arrived from
 /// outside the app. Trio names no driver; a driver fills this in at launch.
-@MainActor
-enum PumpLinkRouting {
+@MainActor enum PumpLinkRouting {
     /// The plugin identifier of the driver that answers these links.
     static var driverIdentifier: String?
 
@@ -14,7 +13,7 @@ enum PumpLinkRouting {
     static var makeHandover: ((
         _ link: URL,
         _ configured: PumpManager?,
-        _ onAdopt: @escaping @MainActor (PumpManager) -> Void
+        _ onAdopt: @escaping @MainActor(PumpManager) -> Void
     ) -> ((AnyView) -> AnyView)?)?
 }
 

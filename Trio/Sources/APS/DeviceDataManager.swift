@@ -787,7 +787,6 @@ protocol PumpReservoirObserver {
     func pumpReservoirDidChange(_ reservoir: Decimal?)
 }
 
-
 /// The status highlight is derived from the pump manager, so a long read that
 /// changes nothing else still has to be shown.
 protocol PumpStatusHighlightObserver {
