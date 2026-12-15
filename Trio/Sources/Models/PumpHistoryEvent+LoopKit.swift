@@ -52,7 +52,8 @@ extension PumpEventStored {
             return String(localized: "Piston rewind", comment: "Pump event in history")
         case .prime:
             return String(localized: "Primed", comment: "Pump event in history")
-        case .nsSiteChange:
+        case .nsSiteChange,
+             .siteChange:
             return String(localized: "Site change", comment: "Pump event in history")
         case .nsInsulinChange:
             return String(localized: "Insulin change", comment: "Pump event in history")
