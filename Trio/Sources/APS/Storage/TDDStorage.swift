@@ -288,7 +288,11 @@ final class BaseTDDStorage: TDDStorage, Injectable {
             guard deliveredMinutes > 0 else { continue }
 
             let durationHours = (Decimal(deliveredMinutes) / 60).truncated(toPlaces: 5)
-            let insulin = Decimal(roundToSupportedBasalRate(Double(event.rate * durationHours)))
+            // The rate goes on the pump's table, never the amount: a pump that
+            // cannot run below 0.2 U/h still delivers 0.05 U in a five-minute
+            // segment, and rounding the amount drops that segment entirely.
+            let rate = Decimal(roundToSupportedBasalRate(Double(event.rate)))
+            let insulin = rate * durationHours
             if insulin > 0 { totalInsulin += insulin }
         }
 
@@ -302,7 +306,9 @@ final class BaseTDDStorage: TDDStorage, Injectable {
     ) -> Decimal {
         segments.reduce(into: Decimal(0)) { totalInsulin, segment in
             let durationHours = Decimal(segment.end.timeIntervalSince(segment.start) / 3600)
-            let insulin = Decimal(roundToSupportedBasalRate(Double(truncating: (segment.rate * durationHours) as NSNumber)))
+            // The rate, not the amount: see `calculateTempBasalInsulin`.
+            let rate = Decimal(roundToSupportedBasalRate(Double(truncating: segment.rate as NSNumber)))
+            let insulin = rate * durationHours
             if insulin > 0 { totalInsulin += insulin }
         }
     }
