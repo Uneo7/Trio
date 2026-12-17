@@ -891,8 +891,9 @@ import Testing
 
     /// A pump whose basal table starts at 0.2 U/h still delivers 0.05 U in a
     /// five-minute segment. Rounding the amount onto that table drops it.
-    @Test("A short segment counts although its amount is below the pump's lowest rate")
-    func testShortTempBasalSegmentIsNotRoundedAway() throws {
+    @Test(
+        "A short segment counts although its amount is below the pump's lowest rate"
+    )  func testShortTempBasalSegmentIsNotRoundedAway() throws {
         let tddStorage = resolver.resolve(TDDStorage.self) as! BaseTDDStorage
         let now = Date()
         let floorAt02: (Double) -> Double = { $0 < 0.2 ? 0 : ($0 * 100).rounded(.down) / 100 }
@@ -917,8 +918,9 @@ import Testing
         #expect(abs(Double(truncating: insulin as NSNumber) - 0.6) < 0.001, "0.6 U/hr for one hour, in 12 segments")
     }
 
-    @Test("Scheduled-basal segments are sized by the rate, not by a rounded amount")
-    func testScheduledBasalSegmentIsNotRoundedAway() throws {
+    @Test(
+        "Scheduled-basal segments are sized by the rate, not by a rounded amount"
+    )  func testScheduledBasalSegmentIsNotRoundedAway() throws {
         let tddStorage = resolver.resolve(TDDStorage.self) as! BaseTDDStorage
         let start = Date().addingTimeInterval(-60.minutes.timeInterval)
         let floorAt02: (Double) -> Double = { $0 < 0.2 ? 0 : ($0 * 100).rounded(.down) / 100 }
