@@ -13,7 +13,7 @@ import TesseraKit
     func run(_ action: SettingsPage.Action) async
     func setToggle(id: String, isOn: Bool) async
     func enter(id: String, value: String) async
-    func confirm() async
+    func confirm()
     func cancel()
     func dismissNote()
 }
@@ -40,6 +40,8 @@ import TesseraKit
     private(set) var pending: Pending?
     private(set) var note: String?
     private(set) var runningID: String?
+    /// The confirmed change, while it runs. Held so a test can wait for it.
+    private(set) var work: Task<Void, Never>?
 
     let artwork: DeviceArtwork?
 
@@ -70,10 +72,12 @@ import TesseraKit
         await act(on: .send(.enter(id: id, value: value)))
     }
 
-    func confirm() async {
+    /// Takes the pending change before returning. Dismissing the alert
+    /// calls `cancel()` at once, and an async hop would let it win.
+    func confirm() {
         guard let pending else { return }
         self.pending = nil
-        await send(pending.change)
+        work = Task { await send(pending.change) }
     }
 
     func cancel() {

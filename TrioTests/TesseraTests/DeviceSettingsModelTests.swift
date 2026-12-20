@@ -152,7 +152,8 @@ private func page(_ rows: [SettingsPage.Row]) -> SettingsPage {
         #expect(model.pending?.change == .run(id: "removeDevice"))
         #expect(await device.changes.isEmpty)
 
-        await model.confirm()
+        model.confirm()
+        await model.work?.value
         #expect(model.pending == nil)
         #expect(await device.changes == [.run(id: "removeDevice")])
     }
@@ -166,7 +167,8 @@ private func page(_ rows: [SettingsPage.Row]) -> SettingsPage {
         #expect(model.pending == nil)
         #expect(await device.changes.isEmpty)
 
-        await model.confirm()
+        model.confirm()
+        await model.work?.value
         #expect(await device.changes.isEmpty)
     }
 

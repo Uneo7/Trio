@@ -5,13 +5,13 @@ import TesseraKit
 /// driver.
 struct DeviceSettingsPageView: View {
     let model: DeviceSettingsModel
-
-    // The page is pushed from the device list and presented as a sheet from
-    // the home header. One call answers for both.
-    @Environment(\.dismiss) private var dismiss
+    /// Where an action that closes the page lands. The page is pushed inside
+    /// the settings and presented as a sheet from the home header, and only
+    /// the side that opened it knows the way back out.
+    var onClose: () -> Void = {}
 
     var body: some View {
-        DevicePageList(model: model, onClose: { dismiss() }, artwork: model.artwork)
+        DevicePageList(model: model, onClose: onClose, artwork: model.artwork)
             .navigationTitle(model.page.title ?? "")
             .task { await model.load() }
     }
@@ -63,8 +63,8 @@ extension View {
                     pending.confirmation.confirmLabel,
                     role: pending.confirmation.isDestructive ? .destructive : nil
                 ) {
+                    model.confirm()
                     if pending.closesPage { onClose() }
-                    Task { await model.confirm() }
                 }
             }
             Button("Cancel", role: .cancel) { model.cancel() }

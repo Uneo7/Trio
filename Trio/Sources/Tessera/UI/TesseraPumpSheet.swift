@@ -16,7 +16,7 @@ struct TesseraPumpSheet: View {
         NavigationStack {
             Group {
                 if let model {
-                    DeviceSettingsPageView(model: model)
+                    DeviceSettingsPageView(model: model, onClose: onDone)
                 } else if loaded {
                     TesseraDevicesView(resolver: resolver)
                 } else {

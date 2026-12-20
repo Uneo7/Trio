@@ -807,9 +807,24 @@ extension BaseDeviceDataManager {
         info(.pump, "Bolus step set to \(smallest) from the pump")
     }
 
+    /// The home screen reads the highlight when it is told to look. Only the
+    /// LoopKit path told it, so a Tessera notice sat unread until some other
+    /// event moved the screen.
+    func publishHighlight(_ highlight: TesseraStatusReport.Highlight?) {
+        externalHighlight.send(highlight)
+        // The broadcaster requires its caller to be on the queue it names.
+        // A notice arrives from the driver's own task, which is not.
+        processQueue.async { [weak self] in
+            guard let self else { return }
+            broadcaster?.notify(PumpStatusHighlightObserver.self, on: processQueue) {
+                $0.pumpStatusHighlightDidChange()
+            }
+        }
+    }
+
     func receive(_ report: TesseraStatusReport) {
         externalReservoir.send(report.reservoir)
-        externalHighlight.send(report.highlight)
+        publishHighlight(report.highlight)
         externalBattery.send(report.batteryPercent)
         storeBatteryLevel(percent: report.batteryPercent)
         pumpActivatedAtDate.send(report.replacedAt)

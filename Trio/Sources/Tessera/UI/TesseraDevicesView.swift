@@ -24,6 +24,12 @@ private struct DeviceRow: View {
 struct TesseraDevicesView: View {
     let resolver: Resolver
 
+    /// This list sits inside the settings, which are a modal over the home
+    /// screen. Work that reports on the home screen has to clear both.
+    private func closeSettings() {
+        resolver.resolve(Router.self)?.mainModalScreen.send(nil)
+    }
+
     @State private var model: DeviceSettingsModel?
     @State private var offered: [DeviceDescriptor] = []
     @State private var setup: DeviceSetupModel?
@@ -36,7 +42,7 @@ struct TesseraDevicesView: View {
             if let model {
                 Section {
                     NavigationLink {
-                        DeviceSettingsPageView(model: model)
+                        DeviceSettingsPageView(model: model, onClose: closeSettings)
                     } label: {
                         DeviceRow(name: model.page.title ?? attachedName, artwork: model.artwork)
                     }

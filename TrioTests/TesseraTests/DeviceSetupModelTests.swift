@@ -109,7 +109,8 @@ private let confirmedAction = SettingsPage.Action(
         #expect(await device.changes.isEmpty)
         #expect(model.pending?.change == .run(id: "erase"))
 
-        await model.confirm()
+        model.confirm()
+        await model.work?.value
         #expect(await device.changes == [.run(id: "erase")])
         #expect(model.pending == nil)
     }

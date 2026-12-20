@@ -98,7 +98,7 @@ final class ServiceAssembly: Assembly {
                 readInterval: { await TesseraDeviceRegistry.readIntervalSeconds() },
                 onNotice: { highlight in
                     (r.resolve(DeviceDataManager.self) as? BaseDeviceDataManager)?
-                        .externalHighlight.send(highlight)
+                        .publishHighlight(highlight)
                 }
             )
         }.inObjectScope(.container)
