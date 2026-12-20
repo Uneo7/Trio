@@ -127,6 +127,8 @@ extension Home {
         var tempBasals: [PumpEventStored] = []
         var suspendAndResumeEvents: [PumpEventStored] = []
         var batteryFromPersistence: [OpenAPS_Battery] = []
+        /// What the device last reported, ahead of the stored row.
+        var externalBatteryPercent: Int?
         var bolusStatus: BolusStatus = .noBolus
         var lastPumpBolus: PumpEventStored?
         var overrides: [OverrideStored] = []
@@ -706,6 +708,11 @@ extension Home {
             apsManager.bolusProgress
                 .receive(on: DispatchQueue.main)
                 .weakAssign(to: \.bolusProgress, on: self)
+                .store(in: &lifetime)
+
+            provider.deviceManager.externalBattery
+                .receive(on: DispatchQueue.main)
+                .weakAssign(to: \.externalBatteryPercent, on: self)
                 .store(in: &lifetime)
 
             apsManager.pumpDisplayState

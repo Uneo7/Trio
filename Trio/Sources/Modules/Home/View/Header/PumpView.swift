@@ -11,6 +11,8 @@ struct PumpView: View {
     let pumpStatusHighlightMessage: String?
     var pumpStatusHighlightState: DeviceStatusHighlightState?
     let battery: [OpenAPS_Battery]
+    /// Preferred over the stored row: it is what the device just said.
+    var reportedBatteryPercent: Int?
     @Environment(\.colorScheme) var colorScheme
 
     let NORMAL_PATCH_AGE = TimeInterval.hours(80)
@@ -45,10 +47,14 @@ struct PumpView: View {
     }
 
     private var batteryText: String {
-        guard let percent = battery.first?.percent, battery.first?.display == true else {
-            return Self.noFigure + " %"
-        }
-        return (percent / 100).formatted(.wholePercent)
+        guard let percent = batteryPercent else { return Self.noFigure + " %" }
+        return (Double(percent) / 100).formatted(.wholePercent)
+    }
+
+    private var batteryPercent: Int? {
+        if let reportedBatteryPercent { return reportedBatteryPercent }
+        guard battery.first?.display == true, let stored = battery.first?.percent else { return nil }
+        return Int(stored)
     }
 
     var body: some View {
@@ -203,11 +209,11 @@ struct PumpView: View {
     }
 
     private var batteryColor: Color {
-        guard let battery = battery.first else {
+        guard let percent = batteryPercent.map(Double.init) else {
             return .gray
         }
 
-        switch battery.percent {
+        switch percent {
         case ...10:
             return Color.loopRed
         case ...20:

@@ -19,6 +19,7 @@ protocol DeviceDataManager: TesseraStatusReceiving {
     /// The reservoir level that a device reported last. The device is not a LoopKit pump manager.
     var externalReservoir: CurrentValueSubject<Decimal?, Never> { get }
     var externalHighlight: CurrentValueSubject<TesseraStatusReport.Highlight?, Never> { get }
+    var externalBattery: CurrentValueSubject<Int?, Never> { get }
     var bluetoothManager: BluetoothStateManager { get }
     var loopInProgress: Bool { get set }
     var pumpDisplayState: CurrentValueSubject<PumpDisplayState?, Never> { get }
@@ -44,6 +45,9 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
     private let processQueue = DispatchQueue.markedQueue(label: "BaseDeviceDataManager.processQueue", qos: .userInitiated)
     let externalReservoir = CurrentValueSubject<Decimal?, Never>(nil)
     let externalHighlight = CurrentValueSubject<TesseraStatusReport.Highlight?, Never>(nil)
+    /// The battery as the device just reported it. The stored row reaches
+    /// the screen only once the history merge has run; this does not wait.
+    let externalBattery = CurrentValueSubject<Int?, Never>(nil)
     /// The smallest bolus of a pump this manager does not own.
     var readExternalBolusStep: (@Sendable () -> Decimal?)?
     private static let legacyReservoirFile = "monitor/reservoir.json"
@@ -806,6 +810,7 @@ extension BaseDeviceDataManager {
     func receive(_ report: TesseraStatusReport) {
         externalReservoir.send(report.reservoir)
         externalHighlight.send(report.highlight)
+        externalBattery.send(report.batteryPercent)
         storeBatteryLevel(percent: report.batteryPercent)
         pumpActivatedAtDate.send(report.replacedAt)
         pumpExpiresAtDate.send(report.expiresAt)

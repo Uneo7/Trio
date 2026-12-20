@@ -117,7 +117,8 @@ extension Home.RootView {
             timerDate: state.timerDate,
             pumpStatusHighlightMessage: state.pumpStatusHighlightMessage,
             pumpStatusHighlightState: state.pumpStatusHighlightState,
-            battery: state.batteryFromPersistence
+            battery: state.batteryFromPersistence,
+            reportedBatteryPercent: state.externalBatteryPercent
         )
         .onTapGesture {
             if state.pumpDisplayState == nil {
