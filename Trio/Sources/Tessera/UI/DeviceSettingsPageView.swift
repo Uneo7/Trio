@@ -6,8 +6,12 @@ import TesseraKit
 struct DeviceSettingsPageView: View {
     let model: DeviceSettingsModel
 
+    // The page is pushed from the device list and presented as a sheet from
+    // the home header. One call answers for both.
+    @Environment(\.dismiss) private var dismiss
+
     var body: some View {
-        DevicePageList(model: model, artwork: model.artwork)
+        DevicePageList(model: model, onClose: { dismiss() }, artwork: model.artwork)
             .navigationTitle(model.page.title ?? "")
             .task { await model.load() }
     }
@@ -17,6 +21,7 @@ struct DeviceSettingsPageView: View {
 /// setup step both draw through this.
 struct DevicePageList: View {
     let model: any DevicePageDriving
+    var onClose: () -> Void = {}
     var artwork: DeviceArtwork?
 
     var body: some View {
@@ -31,7 +36,7 @@ struct DevicePageList: View {
             ForEach(model.page.sections) { section in
                 Section {
                     ForEach(section.rows) { row in
-                        RowView(row: row, model: model)
+                        RowView(row: row, model: model, onClose: onClose)
                     }
                 } header: {
                     if let title = section.title { Text(title) }
@@ -80,6 +85,7 @@ extension View {
 private struct RowView: View {
     let row: SettingsPage.Row
     let model: any DevicePageDriving
+    var onClose: () -> Void = {}
 
     var body: some View {
         switch row {
@@ -104,7 +110,7 @@ private struct RowView: View {
             FieldView(field: field, model: model)
 
         case let .action(action):
-            ActionView(action: action, model: model)
+            ActionView(action: action, model: model, onClose: onClose)
 
         case let .gauge(gauge):
             GaugeRow(gauge: gauge)
@@ -235,9 +241,15 @@ private struct FieldView: View {
 private struct ActionView: View {
     let action: SettingsPage.Action
     let model: any DevicePageDriving
+    var onClose: () -> Void = {}
+
+    /// The page is read again only once the action ends, so its own flag
+    /// cannot show a run that has just begun. The model knows at once.
+    private var isRunning: Bool { action.isRunning || model.runningID == action.id }
 
     var body: some View {
         Button(role: action.isDestructive ? .destructive : nil) {
+            if action.closesPage { onClose() }
             Task { await model.run(action) }
         } label: {
             HStack {
@@ -248,10 +260,10 @@ private struct ActionView: View {
                     }
                 }
                 Spacer()
-                if action.isRunning { ProgressView().controlSize(.small) }
+                if isRunning { ProgressView().controlSize(.small) }
             }
         }
-        .disabled(!action.availability.isOn || action.isRunning)
+        .disabled(!action.availability.isOn || isRunning)
         .reason(action.availability)
     }
 }
