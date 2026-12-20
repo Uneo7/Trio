@@ -1,0 +1,106 @@
+import Foundation
+import TesseraKit
+
+/// Nothing here knows a concrete driver. Tests run the full path through `PumpDriver`.
+actor TesseraPumpService {
+    private let registry: DeviceRegistry
+    private let eventStore: any PumpEventStoring
+    private let deviceState: any DeviceStateStoring
+    private let loop: any LoopTriggering
+    private let alerts: any DeviceAlertPresenting
+    private let diagnostics: PumpCoordinator.Diagnostics
+
+    private(set) var coordinator: PumpCoordinator?
+    private var currentDriver: (any PumpDriver)?
+    private var watchTask: Task<Void, Never>?
+
+    init(
+        registry: DeviceRegistry = TesseraDeviceRegistry.make(),
+        eventStore: any PumpEventStoring,
+        deviceState: any DeviceStateStoring,
+        loop: any LoopTriggering,
+        alerts: any DeviceAlertPresenting,
+        diagnostics: @escaping PumpCoordinator.Diagnostics = { entry in
+            debug(.pump, "tessera: \(entry.message)")
+        }
+    ) {
+        self.registry = registry
+        self.eventStore = eventStore
+        self.deviceState = deviceState
+        self.loop = loop
+        self.alerts = alerts
+        self.diagnostics = diagnostics
+    }
+
+    var descriptor: DeviceDescriptor? {
+        coordinator?.descriptor
+    }
+
+    /// Returns nil when the app stored no pump, or when no driver in this build answers to it.
+    @discardableResult
+    func restore() async throws -> PumpCoordinator? {
+        guard coordinator == nil else { return coordinator }
+        guard let stored = await deviceState.load(kind: .pump) else { return nil }
+        guard let driver = try await registry.makePump(identifier: stored.identifier, state: stored.state) else {
+            diagnostics(DeviceLogEntry(.warning, "no driver in this build answers to \(stored.identifier)"))
+            return nil
+        }
+        return await start(driver, persist: false)
+    }
+
+    @discardableResult
+    func attach(_ driver: any PumpDriver) async -> PumpCoordinator {
+        await stop()
+        return await start(driver, persist: true)
+    }
+
+    func detach() async {
+        let driver = currentDriver
+        await stop()
+        currentDriver = nil
+        await driver?.delete()
+        await deviceState.clear(kind: .pump)
+    }
+
+    func stop() async {
+        watchTask?.cancel()
+        watchTask = nil
+        await coordinator?.stop()
+        coordinator = nil
+    }
+
+    private func start(_ driver: any PumpDriver, persist: Bool) async -> PumpCoordinator {
+        if persist {
+            // A driver attached again keeps its saved state. The driver emits a new state when it has one.
+            let stored = await deviceState.load(kind: .pump)
+            let keep = stored?.identifier == driver.descriptor.identifier ? stored?.state : nil
+            await deviceState.save(keep, forDevice: driver.descriptor.identifier, kind: .pump)
+        }
+        let coordinator = PumpCoordinator(
+            driver: driver,
+            store: eventStore,
+            loop: loop,
+            alerts: alerts,
+            deviceState: deviceState,
+            diagnostics: diagnostics
+        )
+        currentDriver = driver
+        self.coordinator = coordinator
+        await coordinator.start()
+        watch(coordinator)
+        return coordinator
+    }
+
+    /// A driver can ask for its own removal. The request arrives on the event stream.
+    private func watch(_ coordinator: PumpCoordinator) {
+        watchTask = Task { [weak self] in
+            let snapshots = await coordinator.snapshots()
+            for await _ in snapshots {
+                if Task.isCancelled { return }
+                guard await coordinator.driverWantsDeletion else { continue }
+                await self?.detach()
+                return
+            }
+        }
+    }
+}

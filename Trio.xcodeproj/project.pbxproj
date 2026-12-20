@@ -115,6 +115,7 @@
 		3EA5210000000000000000A1 /* ASN1 in Frameworks */ = {isa = PBXBuildFile; productRef = 3EA5210000000000000000A2 /* ASN1 */; };
 		3EA5210000000000000000B1 /* BigInt in Frameworks */ = {isa = PBXBuildFile; productRef = 3EA5210000000000000000B2 /* BigInt */; };
 		5E12FE112EBC0000000000B2 /* RoundWhiteDiscKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5E12FE112EBC0000000000B1 /* RoundWhiteDiscKit */; };
+		5E7E55A10000000000000002 /* TesseraKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5E7E55A10000000000000001 /* TesseraKit */; };
 		5E12FE112EBC00000000E1B0 /* TrioSessionLinkFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E12FE112EBC00000000E1F0 /* TrioSessionLinkFormat.swift */; };
 		5E12FE112EBC00000000E2B0 /* PumpSessionIntake.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E12FE112EBC00000000E2F0 /* PumpSessionIntake.swift */; };
 		3BD9687F2D8DDD8800899469 /* CryptoSwift in Frameworks */ = {isa = PBXBuildFile; productRef = 3BD9687E2D8DDD8800899469 /* CryptoSwift */; };
@@ -647,6 +648,7 @@
 				3EA5210000000000000000A1 /* ASN1 in Frameworks */,
 				3EA5210000000000000000B1 /* BigInt in Frameworks */,
 				5E12FE112EBC0000000000B2 /* RoundWhiteDiscKit in Frameworks */,
+				5E7E55A10000000000000002 /* TesseraKit in Frameworks */,
 				3B4BA7782D8DBD690069D5B8 /* MinimedKit.framework in Frameworks */,
 				3B4BA7762D8DBD690069D5B8 /* LibreTransmitterUI.framework in Frameworks */,
 				3E54EF2C2E476DA40006F54D /* MedtrumKit.framework in Frameworks */,
@@ -3329,6 +3331,7 @@
 				3B47C60F2DA0A28F00B0E5EF /* FirebaseCrashlytics */,
 				3E28F2AA2EB5337F00FB9EEB /* ConnectIQ */,
 				5E12FE112EBC0000000000B1 /* RoundWhiteDiscKit */,
+				5E7E55A10000000000000001 /* TesseraKit */,
 				3EA5210000000000000000A2 /* ASN1 */,
 				3EA5210000000000000000B2 /* BigInt */,
 			);
@@ -3515,6 +3518,7 @@
 				3B47C60E2DA0A28F00B0E5EF /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
 				3E28F2A92EB5337F00FB9EEB /* XCRemoteSwiftPackageReference "connectiq-companion-app-sdk-ios" */,
 				5E12FE112EBC0000000000B0 /* XCLocalSwiftPackageReference "RoundWhiteDiscKit" */,
+				5E7E55A10000000000000000 /* XCLocalSwiftPackageReference "TesseraKit" */,
 			);
 			productRefGroup = 388E595925AD948C0019842D /* Products */;
 			projectDirPath = "";
@@ -4350,6 +4354,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = RoundWhiteDiscKit;
 		};
+		5E7E55A10000000000000000 /* XCLocalSwiftPackageReference "TesseraKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../open-source-aid/TesseraKit;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -4449,6 +4457,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 5E12FE112EBC0000000000B0 /* XCLocalSwiftPackageReference "RoundWhiteDiscKit" */;
 			productName = RoundWhiteDiscKit;
+		};
+		5E7E55A10000000000000001 /* TesseraKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5E7E55A10000000000000000 /* XCLocalSwiftPackageReference "TesseraKit" */;
+			productName = TesseraKit;
 		};
 		CEB434FC28B90B7C00B70274 /* SwiftCharts */ = {
 			isa = XCSwiftPackageProductDependency;

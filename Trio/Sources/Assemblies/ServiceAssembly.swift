@@ -47,5 +47,37 @@ final class ServiceAssembly: Assembly {
         // pairing links have been seen lives inside it.
         container.register(PumpSessionIntake.self) { r in BasePumpSessionIntake(resolver: r) }
             .inObjectScope(.container)
+
+        // The TesseraKit device path. It shares Core Data with the LoopKit path, and nothing else.
+        container.register(TesseraPumpEventStore.self) { r in
+            let settings = r.resolve(SettingsManager.self)
+            return TesseraPumpEventStore(insulinSnapshot: { [weak settings] in
+                guard let settings else { return TesseraInsulinSnapshot() }
+                let preferences = settings.preferences
+                return TesseraInsulinSnapshot(
+                    actionDuration: settings.pumpSettings.insulinActionCurve,
+                    peakTime: IobCalculation.lookupPeak(
+                        curve: preferences.curve,
+                        useCustomPeakTime: preferences.useCustomPeakTime,
+                        insulinPeakTime: preferences.insulinPeakTime
+                    ).map { Decimal($0) }
+                )
+            })
+        }.inObjectScope(.container)
+        container.register(TesseraGlucoseStore.self) { _ in TesseraGlucoseStore() }
+            .inObjectScope(.container)
+        container.register(TesseraDeviceStateStore.self) { _ in TesseraDeviceStateStore() }
+            .inObjectScope(.container)
+        container.register(TesseraPumpService.self) { r in
+            // This container builds the device manager. If the code resolves it here, it makes a cycle.
+            TesseraPumpService(
+                eventStore: r.resolve(TesseraPumpEventStore.self)!,
+                deviceState: r.resolve(TesseraDeviceStateStore.self)!,
+                loop: TesseraLoopTrigger(onGlucose: { _ in
+                    r.resolve(DeviceDataManager.self)?.recommendsLoop.send()
+                }),
+                alerts: TesseraAlertRelay()
+            )
+        }.inObjectScope(.container)
     }
 }

@@ -96,6 +96,10 @@ extension Foundation.Notification.Name {
         // seeded DeviceAlertsStore in place before re-presenting alerts.
         resolver.resolve(TrioAlertManager.self)!.replayUnacknowledgedAlerts()
 
+        // Restores the pump on the TesseraKit path, if this build has a driver for it.
+        let tesseraPumps = resolver.resolve(TesseraPumpService.self)!
+        Task { try? await tesseraPumps.restore() }
+
         startTelemetry()
     }
 
