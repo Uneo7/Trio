@@ -27,6 +27,10 @@ actor FakeTesseraPumpDriver: PumpDriver {
     }
 
     func emit(_ event: PumpEvent) {
+        // A read gives the pump's own state, so an emitted status is what a
+        // later read answers. Without this the service's read on attach puts
+        // the default back.
+        if case let .status(status) = event { statusResult = status }
         continuation?.yield(event)
     }
 

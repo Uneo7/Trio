@@ -152,9 +152,6 @@ final class TesseraPumpDosing: PumpDosing, @unchecked Sendable {
 
     // MARK: - Commands
 
-    /// Every command the pump is given passes here, so one place states what
-    /// was asked and what came back. An outcome that is not a plain success
-    /// is a warning: the insulin the loop counted on may not be in the body.
     private func send(
         _ request: String,
         _ run: (PumpCoordinator) async -> DeliveryOutcome
@@ -221,6 +218,31 @@ final class TesseraPumpDosing: PumpDosing, @unchecked Sendable {
         }
         let laid = schedule
         return await send(request) { await $0.syncBasalSchedule(laid) }
+    }
+
+    var smallestBolus: Decimal? {
+        capabilities?.bolus?.minimum.units
+    }
+
+    func setHeartbeat(lastReading: Date?, interval: TimeInterval?) async {
+        guard let coordinator = attached() else { return }
+        guard let lastReading else {
+            await coordinator.setHeartbeatRequest(nil)
+            return
+        }
+        await coordinator.setHeartbeatRequest(TesseraKit.PumpHeartbeatRequest(
+            lastReadingAt: lastReading,
+            nextReadingDueAt: lastReading.addingTimeInterval(interval ?? 300)
+        ))
+    }
+
+    func readPumpData() async -> Bool {
+        guard let coordinator = attached() else { return false }
+        guard await coordinator.refresh() != nil else {
+            warning(.pump, "tessera dosing: the pump did not answer the read")
+            return false
+        }
+        return true
     }
 
     private func attached() -> PumpCoordinator? {

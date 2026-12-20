@@ -110,6 +110,27 @@ final class LoopKitPumpDosing: PumpDosing {
         }
     }
 
+    var smallestBolus: Decimal? {
+        pump.supportedBolusVolumes.first.map { Decimal($0) }
+    }
+
+    func setHeartbeat(lastReading: Date?, interval: TimeInterval?) async {
+        guard let lastReading else {
+            pump.setBLEHeartbeatRequest(nil)
+            return
+        }
+        pump.setBLEHeartbeatRequest(PumpHeartbeatRequest(
+            lastCGMReadingDate: lastReading,
+            expectedCGMReadingInterval: interval ?? .minutes(5)
+        ))
+    }
+
+    func readPumpData() async -> Bool {
+        await withCheckedContinuation { continuation in
+            pump.ensureCurrentPumpData { _ in continuation.resume(returning: true) }
+        }
+    }
+
     private static func outcome(_ error: Error?) -> DosingOutcome {
         guard let error else { return .enacted }
         if case PumpManagerError.uncertainDelivery = error {

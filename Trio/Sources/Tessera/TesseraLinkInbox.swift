@@ -25,7 +25,6 @@ import Foundation
     /// Returns whether the link is one a device answers. A link nobody
     /// answers is left for the rest of the app to route.
     @discardableResult func offer(_ url: URL) -> Bool {
-        // The link carries a secret, so its text never reaches the log.
         guard let scheme = url.scheme?.lowercased(), schemes().contains(scheme) else {
             debug(.pump, "tessera link: no device reads \(url.scheme ?? "a link with no scheme")")
             return false

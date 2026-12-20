@@ -97,7 +97,9 @@ extension PumpConfig {
             .navigationBarTitleDisplayMode(.automatic)
             .navigationTitle("Insulin Pump")
             .sheet(isPresented: $state.setupPump) {
-                if let pumpManager = state.provider.apsManager.pumpManager {
+                if state.provider.apsManager.pumpManager == nil, state.pumpState != nil {
+                    TesseraPumpSheet(resolver: resolver) { state.setupPump = false }
+                } else if let pumpManager = state.provider.apsManager.pumpManager {
                     PumpSettingsView(
                         pumpManager: pumpManager,
                         bluetoothManager: state.provider.apsManager.bluetoothManager!,

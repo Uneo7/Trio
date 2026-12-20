@@ -95,6 +95,13 @@ protocol PumpDosing: AnyObject {
     /// Lays the user's basal profile on the pump. `startOffset` is seconds
     /// after local midnight.
     func syncBasalSchedule(_ entries: [(startOffset: TimeInterval, rate: Decimal)]) async -> DosingOutcome
+    /// The smallest bolus the pump delivers. Nil when it has not said.
+    var smallestBolus: Decimal? { get }
+    /// Tells the pump when the next glucose reading is due, so it can align
+    /// its radio.
+    func setHeartbeat(lastReading: Date?, interval: TimeInterval?) async
+    /// Answers whether fresh data arrived, which is what lets the loop run.
+    func readPumpData() async -> Bool
     /// Read again which device is attached. Cheap, and safe to call often.
     func refresh() async
 }
@@ -109,6 +116,7 @@ extension PumpDosing {
 /// here knows a pump or a driver.
 final class PumpDosingRouter {
     private let paths: [() -> (any PumpDosing)?]
+    private var hadPump = false
 
     init(paths: [() -> (any PumpDosing)?]) {
         self.paths = paths
@@ -116,9 +124,17 @@ final class PumpDosingRouter {
 
     var current: (any PumpDosing)? {
         for path in paths {
-            if let pump = path(), pump.isAttached { return pump }
+            if let pump = path(), pump.isAttached {
+                hadPump = true
+                return pump
+            }
         }
-        warning(.pump, "dosing: no path has a pump, nothing can be delivered")
+        // Only a pump that was there and went says something is wrong. Before
+        // the first attach there is nothing to warn about.
+        if hadPump {
+            hadPump = false
+            warning(.pump, "dosing: the attached pump is gone, nothing can be delivered")
+        }
         return nil
     }
 

@@ -360,6 +360,8 @@ struct PumpCatalogEntry: DeviceCatalogEntry {
 
 extension DeviceCatalog {
     static let defaultAllowedInsulinTypes: [InsulinType] = [.apidra, .humalog, .novolog, .fiasp, .lyumjev]
+    /// The same list as plain identifiers, for a path that must not import LoopKit.
+    static let allowedInsulinIdentifiers: [String] = defaultAllowedInsulinTypes.map(\.identifier)
 
     /// Order here is the order shown in the picker, within each manufacturer section.
     static let cgms: [CGMCatalogEntry] = [

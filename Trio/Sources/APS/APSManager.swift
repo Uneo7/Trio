@@ -48,6 +48,11 @@ protocol APSManager {
     func resumeDelivery() async -> DosingOutcome
     /// Lays the user's basal profile on the attached pump, whichever path drives it.
     func syncBasalSchedule(_ entries: [(startOffset: TimeInterval, rate: Decimal)]) async -> DosingOutcome
+    /// Asks the attached pump for fresh data, whichever path drives it.
+    func readPumpData() async -> Bool
+    /// The smallest bolus the attached pump delivers.
+    var smallestBolus: Decimal? { get }
+    func setPumpHeartbeat(lastReading: Date?, interval: TimeInterval?) async
     var iobFileDidUpdate: PassthroughSubject<Void, Never> { get }
 }
 
@@ -804,6 +809,19 @@ final class BaseAPSManager: APSManager, Injectable {
 
     func refreshPumpPath() async {
         await router.refresh()
+    }
+
+    var smallestBolus: Decimal? { dosing?.smallestBolus }
+
+    func setPumpHeartbeat(lastReading: Date?, interval: TimeInterval?) async {
+        await router.refresh()
+        await dosing?.setHeartbeat(lastReading: lastReading, interval: interval)
+    }
+
+    func readPumpData() async -> Bool {
+        await router.refresh()
+        guard let dosing else { return false }
+        return await dosing.readPumpData()
     }
 
     func syncBasalSchedule(_ entries: [(startOffset: TimeInterval, rate: Decimal)]) async -> DosingOutcome {

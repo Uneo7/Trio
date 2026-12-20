@@ -1,5 +1,6 @@
 import Foundation
 import TesseraKit
+import TesseraTrio
 
 /// Nothing here knows a concrete driver. Tests run the full path through `PumpDriver`.
 actor TesseraPumpService {
@@ -10,10 +11,14 @@ actor TesseraPumpService {
     private let alerts: any DeviceAlertPresenting
     private let diagnostics: PumpCoordinator.Diagnostics
     private let limits: @Sendable () -> (maxBolus: Decimal, maxBasal: Decimal)?
+    private let onAttach: @Sendable (String, Data?) -> Void
+    private let readInterval: @Sendable () async -> TimeInterval
+    private let onNotice: @Sendable (TesseraStatusReport.Highlight?) -> Void
 
     private(set) var coordinator: PumpCoordinator?
     private var currentDriver: (any PumpDriver)?
     private var watchTask: Task<Void, Never>?
+    private var readTask: Task<Void, Never>?
 
     init(
         registry: DeviceRegistry = TesseraDeviceRegistry.make(),
@@ -24,7 +29,10 @@ actor TesseraPumpService {
         diagnostics: @escaping PumpCoordinator.Diagnostics = { entry in
             debug(.pump, "tessera: \(entry.message)")
         },
-        limits: @escaping @Sendable () -> (maxBolus: Decimal, maxBasal: Decimal)? = { nil }
+        limits: @escaping @Sendable () -> (maxBolus: Decimal, maxBasal: Decimal)? = { nil },
+        onAttach: @escaping @Sendable (String, Data?) -> Void = { _, _ in },
+        readInterval: @escaping @Sendable () async -> TimeInterval = { 10 },
+        onNotice: @escaping @Sendable (TesseraStatusReport.Highlight?) -> Void = { _ in }
     ) {
         self.registry = registry
         self.eventStore = eventStore
@@ -33,6 +41,9 @@ actor TesseraPumpService {
         self.alerts = alerts
         self.diagnostics = diagnostics
         self.limits = limits
+        self.onAttach = onAttach
+        self.readInterval = readInterval
+        self.onNotice = onNotice
     }
 
     var settings: (any DeviceSettings)? { currentDriver as? any DeviceSettings }
@@ -95,6 +106,8 @@ actor TesseraPumpService {
     func stop() async {
         watchTask?.cancel()
         watchTask = nil
+        readTask?.cancel()
+        readTask = nil
         await coordinator?.stop()
         coordinator = nil
     }
@@ -119,12 +132,31 @@ actor TesseraPumpService {
         await coordinator.start()
         watch(coordinator)
         await syncLimits(to: coordinator)
+        await announce(driver.descriptor)
+        readPeriodically(coordinator)
         return coordinator
     }
 
-    /// A pump holding limits from an earlier setting refuses a dose the
-    /// algorithm is right to ask for, so the user's own limits go out on
-    /// every attach and whenever they change.
+    private func readPeriodically(_ coordinator: PumpCoordinator) {
+        readTask = Task { [weak self] in
+            var wait: TimeInterval = 0
+            while !Task.isCancelled {
+                guard let self else { return }
+                try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+                wait = await readInterval()
+                guard !Task.isCancelled, await self.coordinator === coordinator else { return }
+                guard await coordinator.refresh() == nil else { continue }
+                Self.log(DeviceLogEntry(.warning, "the pump did not answer the timed read"))
+            }
+        }
+    }
+
+    private func announce(_ descriptor: DeviceDescriptor) async {
+        let artwork = await registry.artwork(for: descriptor.identifier)
+        onAttach(descriptor.displayName, artwork?.data)
+    }
+
+    /// A pump holding stale limits refuses a legal dose.
     func syncLimits(to coordinator: PumpCoordinator? = nil) async {
         guard let coordinator = coordinator ?? self.coordinator, let settings = limits() else { return }
         guard let bolus = TesseraInsulinUnits.amount(settings.maxBolus),
@@ -138,11 +170,20 @@ actor TesseraPumpService {
     }
 
     /// A driver can ask for its own removal. The request arrives on the event stream.
+    func publishNotice() async {
+        guard let noticing = currentDriver as? any PumpStatusNoticing else {
+            onNotice(nil)
+            return
+        }
+        onNotice(TesseraStatusReport.highlight(of: await noticing.statusNotice))
+    }
+
     private func watch(_ coordinator: PumpCoordinator) {
         watchTask = Task { [weak self] in
             let snapshots = await coordinator.snapshots()
             for await _ in snapshots {
                 if Task.isCancelled { return }
+                await self?.publishNotice()
                 guard await coordinator.driverWantsDeletion else { continue }
                 await self?.detach()
                 return

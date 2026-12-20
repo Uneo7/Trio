@@ -834,14 +834,28 @@ extension Home {
         func displayPumpStatusHighlightMessage(_ didDeactivate: Bool = false) {
             DispatchQueue.main.async { [weak self] in
                 guard let self = self else { return }
+                guard !didDeactivate else {
+                    pumpStatusHighlightMessage = nil
+                    pumpStatusHighlightState = nil
+                    return
+                }
                 if let statusHighlight = self.provider.deviceManager.pumpManager?.pumpStatusHighlight,
-                   [.warning, .critical, .busy].contains(statusHighlight.state), !didDeactivate
+                   [.warning, .critical, .busy].contains(statusHighlight.state)
                 {
                     pumpStatusHighlightMessage = statusHighlight.localizedMessage
                     pumpStatusHighlightState = statusHighlight.state
-                } else {
+                    return
+                }
+                guard let other = self.provider.deviceManager.externalHighlight.value else {
                     pumpStatusHighlightMessage = nil
                     pumpStatusHighlightState = nil
+                    return
+                }
+                pumpStatusHighlightMessage = other.message
+                switch other.level {
+                case .busy: pumpStatusHighlightState = .busy
+                case .warning: pumpStatusHighlightState = .warning
+                case .critical: pumpStatusHighlightState = .critical
                 }
             }
         }

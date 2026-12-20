@@ -18,6 +18,7 @@ protocol DeviceDataManager: TesseraStatusReceiving {
     var pumpManager: PumpManagerUI? { get set }
     /// The reservoir level that a device reported last. The device is not a LoopKit pump manager.
     var externalReservoir: CurrentValueSubject<Decimal?, Never> { get }
+    var externalHighlight: CurrentValueSubject<TesseraStatusReport.Highlight?, Never> { get }
     var bluetoothManager: BluetoothStateManager { get }
     var loopInProgress: Bool { get set }
     var pumpDisplayState: CurrentValueSubject<PumpDisplayState?, Never> { get }
@@ -42,6 +43,9 @@ private let accessLock = NSRecursiveLock(label: "BaseDeviceDataManager.accessLoc
 final class BaseDeviceDataManager: DeviceDataManager, Injectable {
     private let processQueue = DispatchQueue.markedQueue(label: "BaseDeviceDataManager.processQueue", qos: .userInitiated)
     let externalReservoir = CurrentValueSubject<Decimal?, Never>(nil)
+    let externalHighlight = CurrentValueSubject<TesseraStatusReport.Highlight?, Never>(nil)
+    /// The smallest bolus of a pump this manager does not own.
+    var readExternalBolusStep: (@Sendable () -> Decimal?)?
     private static let legacyReservoirFile = "monitor/reservoir.json"
     @Injected() private var pumpHistoryStorage: PumpHistoryStorage!
     @Injected() private var pumpStatusStorage: PumpStatusStorage!
@@ -51,6 +55,8 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
     @Injected() private var glucoseStorage: GlucoseStorage!
     @Injected() private var settingsManager: SettingsManager!
     @Injected() private var bluetoothProvider: BluetoothStateManager!
+    /// The heartbeat knows only a LoopKit pump.
+    var readExternalPumpData: (@Sendable () async -> Bool)?
     @Injected() private var trioAlertManager: TrioAlertManager!
     @Injected() private var deviceLogStore: DeviceLogStore!
     // lazy to avoid circular dependency (NightscoutManager → PumpHistoryStorage)
@@ -285,6 +291,7 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
         guard !cgmProvidesBLEHeartbeat else {
             lastPumpHeartbeatRequest = nil
             pumpManager?.setBLEHeartbeatRequest(nil)
+            Task { await self.setExternalHeartbeat?(nil, nil) }
             return
         }
         // Tell the pump when the next CGM reading is due so it can align its BLE heartbeat (LoopKit#599)
@@ -293,8 +300,15 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
             expectedCGMReadingInterval: expectedCGMReadingInterval ?? .minutes(5)
         )
         lastPumpHeartbeatRequest = request
-        pumpManager?.setBLEHeartbeatRequest(request)
+        guard let pumpManager else {
+            Task { await self.setExternalHeartbeat?(lastCGMReadingDate, expectedCGMReadingInterval) }
+            return
+        }
+        pumpManager.setBLEHeartbeatRequest(request)
     }
+
+    /// Aligns the radio of a pump this manager does not own.
+    var setExternalHeartbeat: (@Sendable (Date?, TimeInterval?) async -> Void)?
 
     func heartbeat(date: Date) {
         guard pumpUpdateCancellable == nil else {
@@ -317,8 +331,16 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
 
     private func updatePumpData() {
         guard let pumpManager = pumpManager else {
-            debug(.pump, "Pump update skipped: no pump configured")
-            updateUpdateFinished(false)
+            guard let readExternalPumpData else {
+                debug(.pump, "Pump update skipped: no pump configured")
+                updateUpdateFinished(false)
+                return
+            }
+            Task {
+                let fresh = await readExternalPumpData()
+                debug(.pump, "Pump data read on the other stack: \(fresh)")
+                self.updateUpdateFinished(fresh)
+            }
             return
         }
 
@@ -764,8 +786,26 @@ extension PumpManager {
 
 extension BaseDeviceDataManager {
     /// A device that is not on the LoopKit path reports its status. The screen reads the same rows.
+    func nameDevice(_ name: String, artwork: Data?) {
+        pumpName.send(name)
+        setBolusIncrement()
+        pumpDisplayState.send(PumpDisplayState(name: name, image: artwork.flatMap(UIImage.init(data:))))
+    }
+
+    /// Trio offers bolus amounts on this step. Left to its own setting it
+    /// can offer one the pump refuses.
+    private func setBolusIncrement() {
+        guard let smallest = readExternalBolusStep?(), smallest > 0 else { return }
+        var preferences = settingsManager.preferences
+        guard preferences.bolusIncrement != smallest else { return }
+        preferences.bolusIncrement = smallest
+        storage.save(preferences, as: OpenAPS.Settings.preferences)
+        info(.pump, "Bolus step set to \(smallest) from the pump")
+    }
+
     func receive(_ report: TesseraStatusReport) {
         externalReservoir.send(report.reservoir)
+        externalHighlight.send(report.highlight)
         storeBatteryLevel(percent: report.batteryPercent)
         pumpActivatedAtDate.send(report.replacedAt)
         pumpExpiresAtDate.send(report.expiresAt)

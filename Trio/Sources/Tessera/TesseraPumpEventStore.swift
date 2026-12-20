@@ -15,10 +15,11 @@ struct TesseraInsulinSnapshot: Sendable {
         self.peakTime = peakTime
     }
 
-    /// The app owns the insulin type. The insulin curve in the settings is the only source.
-    init(curve: InsulinCurve, actionDuration: Decimal?, peakTime: Decimal?) {
+    /// What the person chose, or, until they have, the brand that stands for
+    /// the curve in the settings.
+    init(insulinType: String?, curve: InsulinCurve, actionDuration: Decimal?, peakTime: Decimal?) {
         self.init(
-            insulinType: TesseraInsulinSnapshot.insulinType(for: curve),
+            insulinType: insulinType ?? TesseraInsulinSnapshot.insulinType(for: curve),
             actionDuration: actionDuration,
             peakTime: peakTime
         )
@@ -104,14 +105,7 @@ final class TesseraPumpEventStore: PumpEventStoring {
             return reconciliation
         }
 
-        // The insulin the loop counts comes from these rows, so the count of
-        // each kind is stated on every read.
-        info(
-            .pump,
-            """
-            tessera history: \(doses.count) dose(s) read, \(result.inserted) new, \(result.updated) updated,             \(result.withdrawnRemoteIdentifiers.count) withdrawn
-            """
-        )
+        info(.pump, "tessera history: \(doses.count) read, \(result.inserted) new, \(result.updated) updated, \(result.withdrawnRemoteIdentifiers.count) withdrawn")
         if result.inserted > 0 || result.updated > 0 || !result.withdrawnRemoteIdentifiers.isEmpty {
             didChange()
         }
@@ -149,12 +143,9 @@ final class TesseraPumpEventStore: PumpEventStoring {
             }
         }
         let report = TesseraStatusReport(status)
-        debug(
-            .pump,
-            """
-            tessera status: \(state.rawValue), reservoir \(report.reservoir.map { "\($0) U" } ?? "unknown"),             battery \(report.batteryPercent.map { "\($0)%" } ?? "unknown")
-            """
-        )
+        let reservoir = report.reservoir.map { "\($0) U" } ?? "unknown"
+        let battery = report.batteryPercent.map { "\($0)%" } ?? "unknown"
+        debug(.pump, "tessera status: \(state.rawValue), reservoir \(reservoir), battery \(battery)")
         onStatus(report)
     }
 

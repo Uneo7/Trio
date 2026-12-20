@@ -50,7 +50,7 @@ extension Settings {
         var logKinds: [LogExport.Kind] {
             var kinds: [LogExport.Kind] = [.all]
             // Read during the first render, before the resolver is set
-            if provider?.deviceManager?.pumpManager != nil {
+            if provider?.deviceManager?.pumpDisplayState.value != nil {
                 kinds.append(.pump)
             }
             if let fetchCgmManager, fetchCgmManager.cgmGlucoseSourceType == .plugin, fetchCgmManager.cgmManager != nil {
@@ -64,7 +64,7 @@ extension Settings {
             if let source = fetchCgmManager?.cgmGlucoseSourceType, source != .none {
                 cgm = source == .plugin ? fetchCgmManager?.cgmManager?.localizedTitle : source.displayName
             }
-            return .current(pump: provider?.deviceManager?.pumpManager?.localizedTitle, cgm: cgm)
+            return .current(pump: provider?.deviceManager?.pumpName.value, cgm: cgm)
         }
 
         func hideSettingsModal() {
@@ -89,7 +89,7 @@ extension Settings {
 //        }
         func hasCgmAndPump() -> Bool {
             let hasCgm = fetchCgmManager.cgmGlucoseSourceType != .none
-            let hasPump = provider.deviceManager.pumpManager != nil
+            let hasPump = provider.deviceManager.pumpDisplayState.value != nil
             return hasCgm && hasPump
         }
     }

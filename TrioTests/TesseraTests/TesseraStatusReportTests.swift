@@ -68,10 +68,19 @@ import Testing
         #expect(TesseraInsulinSnapshot.insulinType(for: .bilinear) == nil)
     }
 
-    @Test("A snapshot built from the curve carries the insulin") func snapshot() {
-        let snapshot = TesseraInsulinSnapshot(curve: .ultraRapid, actionDuration: 9, peakTime: 55)
+    @Test("Without a choice the curve names the insulin") func snapshot() {
+        let snapshot = TesseraInsulinSnapshot(
+            insulinType: nil, curve: .ultraRapid, actionDuration: 9, peakTime: 55
+        )
         #expect(snapshot.insulinType == "fiasp")
         #expect(snapshot.actionDuration == 9)
         #expect(snapshot.peakTime == 55)
+    }
+
+    @Test("The person's choice wins over the curve") func chosenInsulin() {
+        let snapshot = TesseraInsulinSnapshot(
+            insulinType: "lyumjev", curve: .rapidActing, actionDuration: 9, peakTime: 55
+        )
+        #expect(snapshot.insulinType == "lyumjev")
     }
 }

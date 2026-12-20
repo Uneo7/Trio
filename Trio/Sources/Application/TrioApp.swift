@@ -95,6 +95,7 @@ extension Foundation.Notification.Name {
         let tesseraPumps = resolver.resolve(TesseraPumpService.self)!
         let apsManager = resolver.resolve(APSManager.self)!
         let deviceState = resolver.resolve(TesseraDeviceStateStore.self)!
+        ServiceAssembly.wirePumpRead(resolver)
         Task {
             await TesseraLegacyPairing.migrate(descriptors: tesseraPumps.offeredPumps, store: deviceState)
             try? await tesseraPumps.restore()

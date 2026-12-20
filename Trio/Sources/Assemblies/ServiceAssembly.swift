@@ -53,6 +53,7 @@ final class ServiceAssembly: Assembly {
                     guard let settings else { return TesseraInsulinSnapshot() }
                     let preferences = settings.preferences
                     return TesseraInsulinSnapshot(
+                        insulinType: TesseraSettingsHost.storedInsulinType(),
                         curve: preferences.curve,
                         actionDuration: settings.pumpSettings.insulinActionCurve,
                         peakTime: IobCalculation.lookupPeak(
@@ -90,8 +91,25 @@ final class ServiceAssembly: Assembly {
                 limits: {
                     guard let settings = r.resolve(SettingsManager.self)?.pumpSettings else { return nil }
                     return (maxBolus: settings.maxBolus, maxBasal: settings.maxBasal)
+                },
+                onAttach: { name, artwork in
+                    r.resolve(DeviceDataManager.self)?.nameDevice(name, artwork: artwork)
+                },
+                readInterval: { await TesseraDeviceRegistry.readIntervalSeconds() },
+                onNotice: { highlight in
+                    (r.resolve(DeviceDataManager.self) as? BaseDeviceDataManager)?
+                        .externalHighlight.send(highlight)
                 }
             )
         }.inObjectScope(.container)
+    }
+
+    static func wirePumpRead(_ r: Resolver) {
+        guard let manager = r.resolve(DeviceDataManager.self) as? BaseDeviceDataManager else { return }
+        manager.readExternalPumpData = { await r.resolve(APSManager.self)?.readPumpData() ?? false }
+        manager.readExternalBolusStep = { r.resolve(APSManager.self)?.smallestBolus }
+        manager.setExternalHeartbeat = { last, interval in
+            await r.resolve(APSManager.self)?.setPumpHeartbeat(lastReading: last, interval: interval)
+        }
     }
 }

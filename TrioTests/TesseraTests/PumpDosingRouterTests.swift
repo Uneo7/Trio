@@ -46,6 +46,17 @@ final class StubPumpDosing: PumpDosing, @unchecked Sendable {
         return .enacted
     }
 
+    var smallestBolus: Decimal? { Decimal(string: "0.05") }
+
+    func setHeartbeat(lastReading: Date?, interval _: TimeInterval?) async {
+        calls.append("setHeartbeat(\(lastReading == nil ? "none" : "reading"))")
+    }
+
+    func readPumpData() async -> Bool {
+        calls.append("readPumpData")
+        return true
+    }
+
     func refresh() async { refreshes += 1 }
 }
 

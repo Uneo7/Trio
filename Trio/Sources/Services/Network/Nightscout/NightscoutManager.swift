@@ -28,6 +28,7 @@ protocol NightscoutManager: GlucoseSource {
 
 final class BaseNightscoutManager: NightscoutManager, Injectable {
     @Injected() private var keychain: Keychain!
+    @Injected() private var deviceManager: DeviceDataManager!
     @Injected() private var determinationStorage: DeterminationStorage!
     @Injected() var glucoseStorage: GlucoseStorage!
     @Injected() private var tempTargetsStorage: TempTargetsStorage!
@@ -697,7 +698,7 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
 
         // Gather all relevant data for NS Status
         let battery = await fetchedBattery
-        let reservoir = apsManager.pumpManager?.currentReservoir
+        let reservoir = apsManager.pumpManager?.currentReservoir ?? deviceManager.externalReservoir.value
         let pumpStatus = await fetchedPumpStatus
         let pump = NSPumpStatus(
             clock: Date(),

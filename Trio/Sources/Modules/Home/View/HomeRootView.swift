@@ -336,6 +336,8 @@ extension Home {
                         completionDelegate: state,
                         setupDelegate: state
                     )
+                } else {
+                    TesseraPumpSheet(resolver: resolver) { state.shouldDisplayPumpSetupSheet = false }
                 }
             }
             // CGM RELATED

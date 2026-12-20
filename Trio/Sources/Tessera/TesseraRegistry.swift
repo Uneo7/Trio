@@ -20,6 +20,11 @@ enum TesseraDeviceRegistry {
         PumpSettingsRegistry.register(host: host)
     }
 
+    /// How often the app reads a device, as the person set it.
+    static func readIntervalSeconds() async -> TimeInterval {
+        await PumpSettingsRegistry.host.refreshIntervalSeconds
+    }
+
     static func register(into registry: inout DeviceRegistry) {
         registry.registerPumpKits(host: hostInputs())
     }

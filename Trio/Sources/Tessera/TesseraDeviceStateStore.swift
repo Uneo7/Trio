@@ -15,7 +15,6 @@ final class TesseraDeviceStateStore: DeviceStateStoring {
     func save(_ state: Data?, forDevice identifier: String, kind: DeviceKind) async {
         defaults.set(identifier, forKey: Self.identifierKey(kind))
         guard let state else {
-            // A device that keeps its identifier but loses its state pairs again.
             info(.pump, "tessera state: \(identifier) (\(kind.rawValue)) now has no state")
             defaults.removeObject(forKey: Self.stateKey(kind))
             return

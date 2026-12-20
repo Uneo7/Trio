@@ -2,6 +2,25 @@ import SwiftUI
 import Swinject
 import TesseraKit
 
+/// One row for every device, whether it runs or can be added.
+private struct DeviceRow: View {
+    let name: String
+    let artwork: DeviceArtwork?
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Group {
+                if let artwork {
+                    DeviceArtworkView(artwork: artwork, height: 44)
+                }
+            }
+            .frame(width: 44, height: 44)
+            Text(name)
+            Spacer()
+        }
+    }
+}
+
 struct TesseraDevicesView: View {
     let resolver: Resolver
 
@@ -10,48 +29,57 @@ struct TesseraDevicesView: View {
     @State private var setup: DeviceSetupModel?
     @State private var hasNoSetup = false
     @State private var artwork: [String: DeviceArtwork] = [:]
+    @State private var attachedIdentifier: String?
 
     var body: some View {
-        Group {
+        List {
             if let model {
-                DeviceSettingsPageView(model: model)
-            } else {
-                List {
-                    Section {
-                        ForEach(offered, id: \.identifier) { descriptor in
-                            Button {
-                                Task { await startSetup(descriptor) }
-                            } label: {
-                                HStack(spacing: 12) {
-                                    if let artwork = artwork[descriptor.identifier] {
-                                        DeviceArtworkView(artwork: artwork, height: 44)
-                                    }
-                                    Text(descriptor.displayName)
-                                }
-                            }
-                        }
-                    } header: {
-                        Text("Add a device", comment: "Header above the devices this build can set up")
-                    } footer: {
-                        if offered.isEmpty {
-                            Text("No device runs on Tessera yet.")
-                        } else if hasNoSetup {
-                            Text(
-                                "This build has no setup for this device.",
-                                comment: "Shown when a device in the list declares no setup steps"
-                            )
-                        }
+                Section {
+                    NavigationLink {
+                        DeviceSettingsPageView(model: model)
+                    } label: {
+                        DeviceRow(name: model.page.title ?? attachedName, artwork: model.artwork)
                     }
+                } header: {
+                    Text("Active devices", comment: "Header above the devices that are set up and running")
                 }
-                .navigationTitle("Tessera")
+            }
+            Section {
+                ForEach(offered, id: \.identifier) { descriptor in
+                    Button {
+                        Task { await startSetup(descriptor) }
+                    } label: {
+                        DeviceRow(name: descriptor.displayName, artwork: artwork[descriptor.identifier])
+                    }
+                    .buttonStyle(.plain)
+                }
+            } header: {
+                Text("Add a device", comment: "Header above the devices this build can set up")
+            } footer: {
+                if offered.isEmpty {
+                    Text("No device runs on Tessera yet.")
+                } else if hasNoSetup {
+                    Text(
+                        "This build has no setup for this device.",
+                        comment: "Shown when a device in the list declares no setup steps"
+                    )
+                }
             }
         }
+        .navigationTitle("Tessera")
         .task { await load() }
         .sheet(isPresented: Binding(get: { setup != nil }, set: { if !$0 { setup = nil } })) {
             if let setup {
                 NavigationStack { DeviceSetupFlowView(model: setup) }
             }
         }
+    }
+
+    /// The list of devices a build offers grows with every driver, so it
+    /// is searchable. A device that already runs is not offered again.
+
+    private var attachedName: String {
+        offered.first { $0.identifier == attachedIdentifier }?.displayName ?? ""
     }
 
     private var service: TesseraPumpService? {
@@ -66,7 +94,8 @@ struct TesseraDevicesView: View {
         }
         guard model == nil, let device = await service.settings else { return }
         var attached: DeviceArtwork?
-        if let identifier = await service.descriptor?.identifier {
+        attachedIdentifier = await service.descriptor?.identifier
+        if let identifier = attachedIdentifier {
             attached = await service.artwork(for: identifier)
         }
         model = DeviceSettingsModel(device: device, artwork: attached)
