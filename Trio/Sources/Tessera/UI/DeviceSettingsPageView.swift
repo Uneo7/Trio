@@ -1,0 +1,187 @@
+import SwiftUI
+import TesseraKit
+
+/// One renderer for every device. It reads a `SettingsPage` and knows no
+/// driver.
+struct DeviceSettingsPageView: View {
+    let model: DeviceSettingsModel
+
+    var body: some View {
+        List {
+            ForEach(model.page.sections) { section in
+                Section {
+                    ForEach(section.rows) { row in
+                        RowView(row: row, model: model)
+                    }
+                } header: {
+                    if let title = section.title { Text(title) }
+                } footer: {
+                    if let footer = section.footer { Text(footer) }
+                }
+            }
+        }
+        .navigationTitle(model.page.title ?? "")
+        .task { await model.load() }
+        .alert(
+            model.pending?.confirmation.title ?? "",
+            isPresented: Binding(
+                get: { model.pending != nil },
+                set: { if !$0 { model.cancel() } }
+            )
+        ) {
+            if let pending = model.pending {
+                Button(
+                    pending.confirmation.confirmLabel,
+                    role: pending.confirmation.isDestructive ? .destructive : nil
+                ) {
+                    Task { await model.confirm() }
+                }
+            }
+            Button("Cancel", role: .cancel) { model.cancel() }
+        } message: {
+            if let message = model.pending?.confirmation.message { Text(message) }
+        }
+        .alert(
+            model.note ?? "",
+            isPresented: Binding(
+                get: { model.note != nil },
+                set: { if !$0 { model.dismissNote() } }
+            )
+        ) {
+            Button("OK") { model.dismissNote() }
+        }
+    }
+}
+
+private struct RowView: View {
+    let row: SettingsPage.Row
+    let model: DeviceSettingsModel
+
+    var body: some View {
+        switch row {
+        case let .info(_, title, value):
+            LabeledContent(title) { Text(value) }
+
+        case let .notice(_, level, title, message):
+            NoticeView(level: level, title: title, message: message)
+
+        case let .choice(choice):
+            ChoiceView(choice: choice, model: model)
+
+        case let .toggle(id, title, isOn, availability):
+            Toggle(title, isOn: Binding(
+                get: { isOn },
+                set: { value in Task { await model.setToggle(id: id, isOn: value) } }
+            ))
+            .disabled(!availability.isOn)
+            .reason(availability)
+
+        case let .field(field):
+            FieldView(field: field, model: model)
+
+        case let .action(action):
+            ActionView(action: action, model: model)
+        }
+    }
+}
+
+private struct NoticeView: View {
+    let level: SettingsPage.Level
+    let title: String
+    let message: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label(title, systemImage: level == .warning ? "exclamationmark.triangle.fill" : "info.circle")
+                .font(.headline)
+                .foregroundStyle(level == .warning ? Color.orange : Color.accentColor)
+            Text(message).font(.footnote).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+private struct ChoiceView: View {
+    let choice: SettingsPage.Choice
+    let model: DeviceSettingsModel
+
+    var body: some View {
+        if choice.availability.isOn {
+            Picker(choice.title, selection: Binding(
+                get: { choice.selected ?? "" },
+                set: { value in Task { await model.choose(choice, value: value) } }
+            )) {
+                ForEach(choice.options) { option in
+                    Text(option.label).tag(option.value)
+                }
+            }
+        } else {
+            // A row that comes and goes reads as a fault, so an unavailable
+            // setting stays on screen with its reason.
+            LabeledContent(choice.title) {
+                Text(choice.availability.reason ?? "").foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+private struct FieldView: View {
+    let field: SettingsPage.Field
+    let model: DeviceSettingsModel
+
+    @State private var text = ""
+
+    var body: some View {
+        LabeledContent(field.title) {
+            Group {
+                if field.kind == .secret {
+                    SecureField(field.placeholder ?? "", text: $text)
+                } else {
+                    TextField(field.placeholder ?? "", text: $text)
+                }
+            }
+            .multilineTextAlignment(.trailing)
+            .keyboardType(field.kind == .number ? .numberPad : .default)
+            .disabled(!field.availability.isOn)
+            .onAppear { text = field.value }
+            .onSubmit { Task { await model.enter(id: field.id, value: text) } }
+        }
+        .reason(field.availability)
+    }
+}
+
+private struct ActionView: View {
+    let action: SettingsPage.Action
+    let model: DeviceSettingsModel
+
+    var body: some View {
+        Button(role: action.isDestructive ? .destructive : nil) {
+            Task { await model.run(action) }
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(action.title)
+                    if let note = action.note {
+                        Text(note).font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                if action.isRunning { ProgressView().controlSize(.small) }
+            }
+        }
+        .disabled(!action.availability.isOn || action.isRunning)
+        .reason(action.availability)
+    }
+}
+
+private extension View {
+    @ViewBuilder func reason(_ availability: Availability) -> some View {
+        if let reason = availability.reason {
+            VStack(alignment: .leading, spacing: 2) {
+                self
+                Text(reason).font(.footnote).foregroundStyle(.secondary)
+            }
+        } else {
+            self
+        }
+    }
+}
