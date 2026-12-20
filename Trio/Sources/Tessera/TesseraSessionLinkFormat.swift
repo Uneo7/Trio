@@ -50,13 +50,14 @@ struct TesseraSessionLinkFormat: SessionTransferFormat {
     /// also declares the scheme of the tool that makes pairings, and that
     /// one is not ours.
     static func appScheme(
-        excluding other: String,
+        excluding others: [String],
         urlTypes: [[String: Any]]? = Bundle.main.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]]
     ) -> String {
         guard let types = urlTypes else { return "trio" }
+        let taken = Set(others.map { $0.lowercased() })
         for type in types {
             guard let schemes = type["CFBundleURLSchemes"] as? [String] else { continue }
-            for scheme in schemes where scheme.lowercased() != other.lowercased() {
+            for scheme in schemes where !taken.contains(scheme.lowercased()) {
                 return scheme
             }
         }

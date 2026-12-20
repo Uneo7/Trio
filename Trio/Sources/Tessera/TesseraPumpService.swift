@@ -164,6 +164,10 @@ actor TesseraPumpService {
         switch await coordinator.syncDeliveryLimits(DeliveryLimits(maximumBolus: bolus, maximumBasalRate: basal)) {
         case .completed, .approximated:
             break
+        case .refused(.unsupported):
+            // A pump that holds no limits of its own. Trio applies them before
+            // it sends anything, so nothing is lost.
+            diagnostics(DeviceLogEntry(.debug, "the pump holds no delivery limits"))
         case let other:
             diagnostics(DeviceLogEntry(.warning, "the pump did not take the delivery limits: \(other)"))
         }

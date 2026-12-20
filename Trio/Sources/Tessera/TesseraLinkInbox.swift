@@ -22,6 +22,13 @@ import Foundation
 
     var hasPending: Bool { pending != nil }
 
+    /// Hands the waiting link over, once. A link two paths can spend is a
+    /// link that can be spent twice.
+    func takePending() -> URL? {
+        defer { pending = nil }
+        return pending
+    }
+
     /// Returns whether the link is one a device answers. A link nobody
     /// answers is left for the rest of the app to route.
     @discardableResult func offer(_ url: URL) -> Bool {

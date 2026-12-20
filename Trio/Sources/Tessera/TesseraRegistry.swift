@@ -20,6 +20,18 @@ enum TesseraDeviceRegistry {
         PumpSettingsRegistry.register(host: host)
     }
 
+    /// The profile a setup checks the pump against. Read straight from
+    /// storage: the setup runs before the device graph is built.
+    static func storedBasalProfile() -> [HostBasalEntry] {
+        let storage = BaseFileStorage()
+        let entries = storage.retrieve(OpenAPS.Settings.basalProfile, as: [BasalProfileEntry].self)
+            ?? [BasalProfileEntry](from: OpenAPS.defaults(for: OpenAPS.Settings.basalProfile))
+            ?? []
+        return entries.map {
+            HostBasalEntry(startSeconds: $0.minutes * 60, unitsPerHour: Double($0.rate))
+        }
+    }
+
     /// How often the app reads a device, as the person set it.
     static func readIntervalSeconds() async -> TimeInterval {
         await PumpSettingsRegistry.host.refreshIntervalSeconds
@@ -33,11 +45,13 @@ enum TesseraDeviceRegistry {
     /// the storage namespace of its own driver, so nothing here names a
     /// pump.
     static func hostInputs() -> PumpHostInputs {
-        let scheme = TesseraSessionLinkFormat.appScheme(excluding: PumpKits.linkSchemes.first ?? "")
+        let scheme = TesseraSessionLinkFormat.appScheme(excluding: PumpKits.linkSchemes)
         return PumpHostInputs(
             format: TesseraSessionLinkFormat(scheme: scheme),
             sessionLinkScheme: scheme,
             once: once,
+            basalProfile: { storedBasalProfile() },
+            waitingLink: { MainActor.assumeIsolated { TesseraLinkInbox.shared.takePending() } },
             log: { message in TesseraPumpService.log(DeviceLogEntry(.debug, message)) }
         )
     }

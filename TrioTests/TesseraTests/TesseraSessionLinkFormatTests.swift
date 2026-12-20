@@ -102,22 +102,30 @@ import Testing
 
     @Test("The app's scheme is the one that is not the other tool's") func picksAppScheme() {
         let found = TesseraSessionLinkFormat.appScheme(
-            excluding: "pendora",
+            excluding: ["pendora"],
             urlTypes: urlTypes([["pendora"], ["triodev"]])
+        )
+        #expect(found == "triodev")
+    }
+
+    @Test("No kit's scheme is taken, however many kits there are") func picksPastEveryKit() {
+        let found = TesseraSessionLinkFormat.appScheme(
+            excluding: ["pendora", "otherkit"],
+            urlTypes: urlTypes([["pendora"], ["otherkit"], ["triodev"]])
         )
         #expect(found == "triodev")
     }
 
     @Test("With no scheme of our own the app keeps its name") func fallsBackToTrio() {
         #expect(TesseraSessionLinkFormat.appScheme(
-            excluding: "pendora",
+            excluding: ["pendora"],
             urlTypes: urlTypes([["pendora"]])
         ) == "trio")
-        #expect(TesseraSessionLinkFormat.appScheme(excluding: "pendora", urlTypes: nil) == "trio")
+        #expect(TesseraSessionLinkFormat.appScheme(excluding: ["pendora"], urlTypes: nil) == "trio")
     }
 
     @Test("This build reads the links of the scheme it declares") func readsBundleScheme() throws {
-        let scheme = TesseraSessionLinkFormat.appScheme(excluding: "pendora")
+        let scheme = TesseraSessionLinkFormat.appScheme(excluding: ["pendora"])
         let built = TesseraSessionLinkFormat(scheme: scheme)
         let url = try link("\(scheme)://pump-session?v=1&d=\(encoded([9]))")
         #expect(try built.blob(from: url) == Data([9]))
