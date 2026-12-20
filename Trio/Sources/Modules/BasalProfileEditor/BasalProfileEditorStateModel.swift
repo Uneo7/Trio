@@ -27,10 +27,6 @@ extension BasalProfileEditor {
         var hasUnsupportedRates = false
 
         var syncInProgress: Bool = false
-        /// What the pump is doing while the schedule goes out, when it can
-        /// say. A pump that holds one rate per hour takes scores of exchanges
-        /// to take a schedule, and silence for that long reads as a hang.
-        var syncProgress: String?
         var initialItems: [Item] = []
         var items: [Item] = []
         var therapyItems: [TherapySettingItem] = []
@@ -97,6 +93,34 @@ extension BasalProfileEditor {
 
             initialItems = items.map { Item(rateIndex: $0.rateIndex, timeIndex: $0.timeIndex) }
 
+            calcTotal()
+            readDeviceGrid()
+        }
+
+        /// The device answers on its own actor, thus the editor cannot read
+        /// it as it opens. Its grid replaces the grid above when it comes, and
+        /// only while the schedule has no change.
+        private func readDeviceGrid() {
+            Task { @MainActor [weak self] in
+                guard let grid = await self?.provider.deviceBasalGrid(), self?.items == self?.initialItems else { return }
+                self?.apply(grid)
+            }
+        }
+
+        @MainActor func apply(_ grid: DeviceBasalGrid) {
+            if let step = grid.minimumEntryDuration, step >= 1.minutes.timeInterval {
+                timeValues = stride(from: 0.0, to: 1.days.timeInterval, by: step).map { $0 }
+            }
+            rateValues = Self.rateValues(
+                supportedRates: grid.rates,
+                maxBasal: settingsManager.pumpSettings.maxBasal
+            )
+            (items, hasUnsupportedRates) = Self.items(
+                for: editedProfile?.basalProfileEntries ?? provider.profile,
+                rateValues: rateValues,
+                timeValues: timeValues
+            )
+            initialItems = items.map { Item(rateIndex: $0.rateIndex, timeIndex: $0.timeIndex) }
             calcTotal()
         }
 
@@ -167,7 +191,6 @@ extension BasalProfileEditor {
             guard hasChanges else { return }
 
             syncInProgress = true
-            watchSyncProgress()
             let profile = items.map { item -> BasalProfileEntry in
                 let formatter = DateFormatter()
                 formatter.timeZone = TimeZone(secondsFromGMT: 0)
@@ -204,23 +227,6 @@ extension BasalProfileEditor {
                     showAlert = true
                 }
                 syncInProgress = false
-            }
-        }
-
-        /// Poll the pump while the save runs. Display only: nothing waits on
-        /// it, and it stops the moment the save does.
-        private func watchSyncProgress() {
-            guard let pump = provider?.pumpManager else { return }
-            Task { @MainActor [weak self] in
-                while self?.syncInProgress == true {
-                    let progress = await (pump as? TrioPumpCapabilities)?.pumpCommandProgress()
-                    guard self?.syncInProgress == true else { break }
-                    self?.syncProgress = progress.map {
-                        String(localized: "Writing to the pump — \($0.steps) exchanges")
-                    }
-                    try? await Task.sleep(nanoseconds: 500_000_000)
-                }
-                self?.syncProgress = nil
             }
         }
 

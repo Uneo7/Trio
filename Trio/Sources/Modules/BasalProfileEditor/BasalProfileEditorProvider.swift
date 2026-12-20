@@ -4,6 +4,8 @@ import LoopKit
 
 extension BasalProfileEditor {
     final class Provider: BaseProvider, BasalProfileEditorProvider {
+        @Injected() private var tesseraPumps: TesseraPumpService!
+
         private let processQueue = DispatchQueue(label: "BasalProfileEditorProvider.processQueue")
 
         var profile: [BasalProfileEntry] {
@@ -13,13 +15,14 @@ extension BasalProfileEditor {
         }
 
         var supportedBasalRates: [Decimal]? {
-            // The schedule's own grid: a scheduled rate is delivered by the
-            // pump, not by whatever stands in for a temp basal, so a floor
-            // that belongs to the latter must not narrow this editor.
-            (deviceManager.pumpManager as? TrioPumpCapabilities)?.supportedScheduledBasalRates.map { Self.editorRates($0) }
+            deviceManager.pumpManager.map { Self.editorRates($0.supportedBasalRates) }
         }
 
-        var pumpManager: PumpManager? { deviceManager.pumpManager }
+        func deviceBasalGrid() async -> DeviceBasalGrid? {
+            guard let tesseraPumps, var grid = await tesseraPumps.basalScheduleGrid() else { return nil }
+            grid.rates = Self.editorRates(grid.rates)
+            return grid
+        }
 
         var minimumScheduleEntryDuration: TimeInterval {
             // Half an hour with no pump: the long-standing default, and the
@@ -28,10 +31,14 @@ extension BasalProfileEditor {
         }
 
         static func editorRates(_ supportedBasalRates: [Double]) -> [Decimal] {
+            editorRates(supportedBasalRates.map { Decimal($0) })
+        }
+
+        static func editorRates(_ supportedBasalRates: [Decimal]) -> [Decimal] {
             // Drops 0 even where the pump accepts it: oref rejects a schedule containing a 0 rate, so a scheduled
             // basal of 0 would be saved and then refused. Zero temp basals are unaffected — they do not come
             // from this list. Rates are kept at three decimal places, so a rate such as 0.07 is exactly 0.07.
-            supportedBasalRates.filter { $0 > 0 }.map { Decimal($0).rounded(scale: 3) }
+            supportedBasalRates.filter { $0 > 0 }.map { $0.rounded(scale: 3) }
         }
 
         func saveProfile(_ profile: [BasalProfileEntry]) -> AnyPublisher<Void, Error> {

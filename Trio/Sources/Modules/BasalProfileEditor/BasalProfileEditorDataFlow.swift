@@ -34,8 +34,8 @@ protocol BasalProfileEditorProvider: Provider {
     /// refuses a half past, and refuses it only when the schedule is written
     /// — so the editor must not offer one.
     var minimumScheduleEntryDuration: TimeInterval { get }
-    /// The pump itself, for the one thing the editor asks it directly: how
-    /// far a long write has got. Nil when none is set up.
-    var pumpManager: PumpManager? { get }
+    /// The grid of the attached Tessera device, which answers on its own
+    /// actor. Nil when no device is attached.
+    func deviceBasalGrid() async -> DeviceBasalGrid?
     func saveProfile(_ profile: [BasalProfileEntry]) -> AnyPublisher<Void, Error>
 }
