@@ -2,15 +2,15 @@
 // manager types in this file are not usable as picker entries.
 import AccuChekKit
 import AdapterTrio
-// Same reason as the *UI imports above: `TrioPumpAdapterUI` is where `TrioPumpManager`'s `PumpManagerUI`
+// Same reason as the *UI imports above: `AdapterTrioUI` is where `TrioPumpManager`'s `PumpManagerUI`
 // conformance lives. It is a target of its own because `LoopKitUI` cannot build for macOS, which would cost
 // the adapter its ability to be tested with plain `swift test`.
 import AdapterTrioUI
-import CGMBLEKit
-import CGMBLEKitUI
 import DanaKit
 import EversenseKit
 import Foundation
+import G6SensorKit
+import G6SensorKitUI
 import G7SensorKit
 import G7SensorKitUI
 import LibreLoop
@@ -29,6 +29,7 @@ import ObjectiveC
 import OmnipodKit
 import SyaiKit
 import SyaiKitUI
+import TandemKit
 import UIKit
 
 /// Single source of truth for every CGM and pump Trio can pair with.
@@ -53,6 +54,7 @@ enum DeviceManufacturer: CaseIterable {
     case senseonics
     case sooil
     case syai
+    case tandem
     case ypsomed
     case otherSources
     case simulator
@@ -74,6 +76,7 @@ enum DeviceManufacturer: CaseIterable {
         case .senseonics: return "Senseonics"
         case .sooil: return "SOOIL"
         case .syai: return "Syai"
+        case .tandem: return "Tandem"
         case .ypsomed: return "Ypsomed"
         case .otherSources: return String(localized: "Other Sources", comment: "Device picker section for data relays")
         case .simulator: return String(localized: "Simulator", comment: "Device picker section for simulated devices")
@@ -376,23 +379,19 @@ extension DeviceCatalog {
             manufacturer: .abbott,
             name: "FreeStyle Libre 1 / 2 / 2+"
         ),
-        // "(Beta)" stays in the bold first line: it is a maturity warning about a driver feeding dosing
-        // decisions, so it must not be demoted to the secondary line.
         CGMCatalogEntry(
             .managed(LibreLoopCGMManager.self, id: "LibreLoopCGMManager"),
             manufacturer: .abbott,
-            name: "FreeStyle Libre 3 / 3+ (Beta)"
+            name: "FreeStyle Libre 3 / 3+"
         ),
 
         // Dexcom rebrands rather than versioning, so the "/" names carry the variants and a sub-line would
         // just repeat them.
-        // No G5 icon: CGMBLEKitUI ships only "g6", and reusing it would picture the wrong hardware.
-        CGMCatalogEntry(.managed(G5CGMManager.self, id: "DexG5Transmitter"), manufacturer: .dexcom, name: "Dexcom G5"),
         CGMCatalogEntry(
-            .managed(G6CGMManager.self, id: "DexG6Transmitter"),
+            .managed(G6SensorKit.G6CGMManager.self, id: "G6SensorKit"),
             manufacturer: .dexcom,
             name: "Dexcom G6 / ONE",
-            icon: .uiBundle(identifier: "com.loopkit.CGMBLEKitUI", asset: "g6")
+            icon: .uiBundle(identifier: "org.nightscout.G6SensorKitUI", asset: "G6Transmitter")
         ),
         CGMCatalogEntry(
             .managed(G7CGMManager.self, id: "G7CGMManager"),
@@ -473,6 +472,17 @@ extension DeviceCatalog {
             supportedModels: ["DanaRS", "Dana-i"],
             icon: .managerBundle(asset: "danars"),
             basalCapability: BasalRateCapability(supportedRates: DanaKitPumpManager.onboardingSupportedBasalRates),
+            reportsRewindEvents: true
+        ),
+        // Mobi is the only model, so it goes in the name rather than a sub-line, which would otherwise render
+        // as "Tandem (Mobi)" in the pump help sheet.
+        PumpCatalogEntry(
+            TandemPumpManager.self,
+            id: "TandemPumpManager",
+            manufacturer: .tandem,
+            name: "Tandem Mobi",
+            icon: .managerBundle(asset: "tandem_mobi"),
+            basalCapability: BasalRateCapability(supportedRates: TandemPumpManager.onboardingSupportedBasalRates),
             reportsRewindEvents: true
         ),
         // Whether this pump can deliver is decided by the bindings' `delivery` feature at build time, not here.
@@ -559,6 +569,17 @@ extension DeviceCatalog {
 
     static func cgmEntry(id: String) -> CGMCatalogEntry? {
         cgms.first { $0.id == id }
+    }
+
+    /// CGM identifiers of retired managers, and the manager that took their place.
+    ///
+    /// G6SensorKit replaces CGMBLEKit's G6 manager. It reads CGMBLEKit's saved state and, like CGMBLEKit,
+    /// starts in passive mode. CGMBLEKit's G5 manager has no successor: the G5 is discontinued.
+    static let replacedCGMIdentifiers = ["DexG6Transmitter": "G6SensorKit"]
+
+    /// Resolves a CGM identifier read back from persisted settings, including ones of retired managers.
+    static func cgmIdentifier(forPersistedIdentifier identifier: String) -> String {
+        replacedCGMIdentifiers[identifier] ?? identifier
     }
 
     static func pumpEntry(id: String) -> PumpCatalogEntry? {

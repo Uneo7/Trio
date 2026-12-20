@@ -11,9 +11,9 @@ import MinimedKit
 import MockKit
 import MockKitUI
 import OmnipodKit
-import ShareClient
 import SwiftDate
 import Swinject
+import TandemKit
 import UserNotifications
 
 protocol DeviceDataManager {
@@ -58,6 +58,7 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
     private var pumpEventsTask: Task<Void, Never>?
 
     @Persisted(key: "BaseDeviceDataManager.lastEventDate") var lastEventDate: Date? = nil
+    @SyncAccess(lock: accessLock) private var lastPumpEventQueryStart: Date? = nil
     @SyncAccess(lock: accessLock) @Persisted(key: "BaseDeviceDataManager.lastHeartBeatTime") var lastHeartBeatTime: Date =
         .distantPast
 
@@ -74,6 +75,7 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
 
     var pumpManager: PumpManagerUI? {
         didSet {
+            lastPumpEventQueryStart = nil
             if let oldValue = oldValue {
                 trioAlertManager?.unregister(managerIdentifier: oldValue.pluginIdentifier)
             }
@@ -222,6 +224,10 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
     }
 
     @PersistedProperty(key: "PumpManagerState") var rawPumpManager: PumpManager.RawValue?
+
+    /// The pump manager the user deleted, read and written on processQueue only. Its state updates
+    /// can still arrive after deletion, and saving one would bring the pump back at the next launch.
+    private weak var deletedPumpManager: AnyObject?
 
     @SyncAccess private var lastPumpHeartbeatRequest: PumpHeartbeatRequest?
     @SyncAccess private var cgmProvidesBLEHeartbeat = false
@@ -449,6 +455,10 @@ extension BaseDeviceDataManager: PumpManagerDelegate {
     }
 
     func pumpManagerDidUpdateState(_ pumpManager: PumpManager) {
+        if let deletedPumpManager, deletedPumpManager === (pumpManager as AnyObject) {
+            debug(.pump, "Ignoring a state update from the deleted pump manager")
+            return
+        }
         rawPumpManager = pumpManager.rawValue
         if self.pumpManager == nil, let newPumpManager = pumpManager as? PumpManagerUI {
             self.pumpManager = newPumpManager
@@ -607,10 +617,16 @@ extension BaseDeviceDataManager: PumpManagerDelegate {
         }
     }
 
-    func pumpManagerWantsDeletion(_: PumpManager) async {
+    func pumpManagerWantsDeletion(_ deletedManager: PumpManager) async {
         await withCheckedContinuation { continuation in
             processQueue.async {
+                self.deletedPumpManager = deletedManager as AnyObject
                 self.pumpManager = nil
+                // pumpManager's didSet keeps the saved state, so a manager that fails to decode at launch
+                // is not wiped. A deletion is the one case that must clear it, or the pump comes back
+                // at the next launch.
+                self.rawPumpManager = nil
+                UserDefaults.standard.clearLegacyPumpManagerRawValue()
                 self.broadcaster.notify(PumpDeactivatedObserver.self, on: self.processQueue) {
                     $0.pumpDeactivatedDidChange()
                 }
@@ -636,6 +652,7 @@ extension BaseDeviceDataManager: PumpManagerDelegate {
     ) {
         dispatchPrecondition(condition: .onQueue(processQueue))
 
+        let coveredSince = lastPumpEventQueryStart
         pumpEventsTask = Task { [previousBatch = pumpEventsTask] in
             await previousBatch?.value
             do {
@@ -648,9 +665,12 @@ extension BaseDeviceDataManager: PumpManagerDelegate {
                 debug(.pump, "Storing \(events.count) new pump events")
                 let purgedUploadedIds = try await pumpHistoryStorage.storePumpEvents(
                     events,
-                    replacePendingEvents: replacePendingEvents
+                    replacePendingEvents: replacePendingEvents,
+                    coveredSince: coveredSince
                 )
-                lastEventDate = events.last?.date
+                if let queryDate = Self.pumpEventQueryDate(after: events) {
+                    lastEventDate = queryDate
+                }
                 completion(nil)
                 // the pump withdrew these events; remove their NS treatments
                 if !purgedUploadedIds.isEmpty, let nightscoutManager = resolver?.resolve(NightscoutManager.self) {
@@ -701,7 +721,17 @@ extension BaseDeviceDataManager: PumpManagerDelegate {
     }
 
     func startDateToFilterNewPumpEvents(for _: PumpManager) -> Date {
-        lastEventDate?.addingTimeInterval(-15.minutes.timeInterval) ?? Date().addingTimeInterval(-2.hours.timeInterval)
+        let startDate = lastEventDate?.addingTimeInterval(-15.minutes.timeInterval) ??
+            Date().addingTimeInterval(-2.hours.timeInterval)
+        lastPumpEventQueryStart = startDate
+        return startDate
+    }
+
+    /// LoopKit DoseStore rule: advance only on finalized events, never past the earliest pending one
+    static func pumpEventQueryDate(after events: [NewPumpEvent]) -> Date? {
+        guard let lastFinalDate = events.filter({ $0.dose?.isMutable != true }).map(\.date).max() else { return nil }
+        let firstMutableDate = events.filter({ $0.dose?.isMutable == true }).map(\.date).min()
+        return min(firstMutableDate ?? lastFinalDate, lastFinalDate)
     }
 }
 
@@ -773,6 +803,8 @@ extension PumpManager {
             return dana.state.pumpTime == nil ? nil : Decimal(dana.state.reservoirLevel)
         case let minimed as MinimedPumpManager:
             return minimed.state.lastReservoirReading.map { Decimal($0.units) }
+        case let tandem as TandemPumpManager:
+            return tandem.reservoirLevel.map { Decimal($0.unitVolume) }
         case let mock as MockPumpManager:
             return Decimal(mock.state.reservoirUnitsRemaining)
         case let adapter as TrioPumpManager:
