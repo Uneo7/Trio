@@ -84,6 +84,10 @@
         <attribute name="isUploadedToNS" optional="YES" attributeType="Boolean" usesScalarValueType="YES"/>
         <attribute name="isUploadedToTidepool" optional="YES" attributeType="Boolean" usesScalarValueType="YES"/>
         <attribute name="smoothedGlucose" optional="YES" attributeType="Decimal"/>
+        <attribute name="syncIdentifier" optional="YES" attributeType="String"/>
+        <fetchIndex name="bySyncIdentifier">
+            <fetchIndexElement property="syncIdentifier" type="Binary" order="ascending"/>
+        </fetchIndex>
         <fetchIndex name="byDate">
             <fetchIndexElement property="date" type="Binary" order="ascending"/>
         </fetchIndex>

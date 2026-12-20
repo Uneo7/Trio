@@ -48,6 +48,13 @@ import Testing
         #expect(try await stored().count == 2)
     }
 
+    @Test("A reading that the sensor dates again is not stored two times") func deduplicatesOnSyncIdentifier() async throws {
+        _ = try await store.store([sample("g1", minutesAgo: 5)])
+        let again = try await store.store([sample("g1", minutesAgo: 20)])
+        #expect(again.isEmpty)
+        #expect(try await stored().count == 1)
+    }
+
     @Test("A reading dated ahead of the clock is dropped") func dropsFutureReadings() async throws {
         let fresh = try await store.store([sample("g1", minutesAgo: -30)])
         #expect(fresh.isEmpty)

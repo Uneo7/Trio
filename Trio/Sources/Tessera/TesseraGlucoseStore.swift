@@ -2,8 +2,8 @@ import CoreData
 import Foundation
 import TesseraKit
 
-/// `GlucoseStored` has no sync identifier, so this store matches on the date, as `BaseGlucoseStorage` does.
-/// A device that changes the date of a reading can store that reading twice.
+/// Deduplicates on the sync identifier, as `GlucoseStoring` tells. A row written before this column has none, thus a
+/// reading with a date that is already stored is also dropped, as `BaseGlucoseStorage` does.
 final class TesseraGlucoseStore: GlucoseStoring {
     /// mg/dL. This is the Libre and Dexcom floor. Below it, oref drops the reading and the loop has no glucose.
     static let minimumGlucose = 39
@@ -31,20 +31,30 @@ final class TesseraGlucoseStore: GlucoseStoring {
         context.name = "tesseraStoreGlucose"
         let stored: [GlucoseSample] = try await context.perform {
             let request = GlucoseStored.fetchRequest() as NSFetchRequest<GlucoseStored>
-            request.predicate = NSPredicate(
-                format: "date >= %@ AND date <= %@",
-                (candidates[0].date - Self.dedupeWindow) as NSDate,
-                (candidates[candidates.count - 1].date + Self.dedupeWindow) as NSDate
-            )
-            var taken = try context.fetch(request).compactMap(\.date)
+            // A device can change the date of a reading, which puts it out of the window. Thus the fetch also asks
+            // for the identifiers.
+            request.predicate = NSCompoundPredicate(orPredicateWithSubpredicates: [
+                NSPredicate(
+                    format: "date >= %@ AND date <= %@",
+                    (candidates[0].date - Self.dedupeWindow) as NSDate,
+                    (candidates[candidates.count - 1].date + Self.dedupeWindow) as NSDate
+                ),
+                NSPredicate(format: "syncIdentifier IN %@", Array(Set(candidates.map(\.syncIdentifier))))
+            ])
+            let held = try context.fetch(request)
+            var takenIdentifiers = Set(held.compactMap(\.syncIdentifier))
+            var takenDates = held.compactMap(\.date)
 
             var fresh: [GlucoseSample] = []
             for sample in candidates {
-                guard !taken.contains(where: { abs($0.timeIntervalSince(sample.date)) <= Self.dedupeWindow })
+                guard !takenIdentifiers.contains(sample.syncIdentifier),
+                      !takenDates.contains(where: { abs($0.timeIntervalSince(sample.date)) <= Self.dedupeWindow })
                 else { continue }
-                taken.append(sample.date)
+                takenIdentifiers.insert(sample.syncIdentifier)
+                takenDates.append(sample.date)
                 let row = GlucoseStored(context: context)
                 row.id = UUID()
+                row.syncIdentifier = sample.syncIdentifier
                 row.date = sample.date
                 row.glucose = Int16(clamping: max(sample.milligramsPerDeciliter, Self.minimumGlucose))
                 row.direction = sample.trend.map(Self.direction(of:))

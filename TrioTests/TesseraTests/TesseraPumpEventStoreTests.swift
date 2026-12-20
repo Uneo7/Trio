@@ -24,6 +24,7 @@ import Testing
         var type: String?
         var isMutable = false
         var isUploadedToNS = false
+        var note: String?
         var insulinType: String?
         var actionDuration: NSDecimalNumber?
         var peakTime: NSDecimalNumber?
@@ -45,6 +46,7 @@ import Testing
             type = event.type
             isMutable = event.isMutable
             isUploadedToNS = event.isUploadedToNS
+            note = event.note
             insulinType = event.insulinType
             actionDuration = event.actionDuration
             peakTime = event.peakTime
@@ -406,10 +408,96 @@ import Testing
         #expect(states == ["active", "suspended"])
     }
 
+    @Test("Every status is reported, and not only a change of delivery state") func statusReports() async throws {
+        let reports = Collected<TesseraStatusReport>()
+        let stack = self.stack
+        let store = TesseraPumpEventStore(
+            makeContext: { stack.newTaskContext() },
+            onStatus: { report in reports.append(report) }
+        )
+
+        await store.record(TesseraKit.PumpStatus(mode: .running, reservoir: .init(milliunits: 50000), batteryPercent: 80))
+        await store.record(TesseraKit.PumpStatus(mode: .running, reservoir: .init(milliunits: 40000), batteryPercent: 70))
+
+        #expect(reports.values.map(\.reservoir) == [50, 40])
+        #expect(reports.values.map(\.batteryPercent) == [80, 70])
+    }
+
     @Test("Every pump mode maps to a delivery state") func deliveryStates() {
         #expect(TesseraPumpEventStore.deliveryState(of: .init(mode: .running)) == .active)
         #expect(TesseraPumpEventStore.deliveryState(of: .init(mode: .suspended)) == .suspended)
         #expect(TesseraPumpEventStore.deliveryState(of: .init(mode: .off)) == .inactive)
         #expect(TesseraPumpEventStore.deliveryState(of: .init(mode: .unknown)) == .unknown)
+    }
+
+    @Test("A record the pump keeps and Trio has no row for is kept as a dated note") func noteKinds() async throws {
+        let start = Date().addingTimeInterval(-600)
+        let clockLeft = Date(timeIntervalSince1970: 1_700_000_000)
+        let kinds: [(String, DoseEvent.Kind)] = [
+            ("n1", .dailyTotal(delivered: .init(milliunits: 42500))),
+            ("n2", .clockChanged(from: clockLeft)),
+            ("n3", .basalProfileChanged),
+            ("n4", .limitChanged(.maximumBolus(.init(milliunits: 10000), previous: .init(milliunits: 8000)))),
+            ("n5", .limitChanged(.maximumBasalRate(.init(milliunitsPerHour: 3000), previous: nil))),
+            ("n6", .limitChanged(.bolusStep(.init(milliunits: 50)))),
+            ("n7", .alarmCleared(code: 12))
+        ]
+        let doses = kinds.map { DoseEvent(syncIdentifier: $0.0, kind: $0.1, startDate: start) }
+        let result = try await store.reconcile(doses, withdrawn: [])
+
+        #expect(result.inserted == kinds.count)
+        for (identifier, kind) in kinds {
+            let stored = try #require(try await row(identifier))
+            #expect(stored.type == PumpEventStored.EventType.nsNote.rawValue)
+            #expect(stored.hasBolus == false)
+            #expect(stored.hasTempBasal == false)
+            #expect(stored.note == TesseraPumpEventStore.note(of: kind))
+            #expect(stored.note?.isEmpty == false)
+        }
+    }
+
+    @Test("Each note names what the pump did") func noteText() {
+        // A note is read by a person, so its numbers follow the reader's locale.
+        let total = TesseraPumpEventStore.note(of: .dailyTotal(delivered: .init(milliunits: 42500)))
+        #expect(total?.contains(Decimal(42.5).formatted()) == true)
+        let maximumBolus = TesseraPumpEventStore.note(
+            of: .limitChanged(.maximumBolus(.init(milliunits: 10000), previous: nil))
+        )
+        #expect(maximumBolus?.contains(Decimal(10).formatted()) == true)
+        let step = TesseraPumpEventStore.note(of: .limitChanged(.bolusStep(.init(milliunits: 50))))
+        #expect(step?.contains(Decimal(string: "0.05")!.formatted()) == true)
+        #expect(TesseraPumpEventStore.note(of: .alarmCleared(code: nil))?.isEmpty == false)
+        #expect(TesseraPumpEventStore.note(of: .suspend) == nil)
+    }
+
+    @Test("The pump's own daily total is not written to Trio's own total") func dailyTotalStaysOutOfTDD() async throws {
+        _ = try await store.reconcile([
+            DoseEvent(
+                syncIdentifier: "t1",
+                kind: .dailyTotal(delivered: .init(milliunits: 42500)),
+                startDate: Date().addingTimeInterval(-3600)
+            )
+        ], withdrawn: [])
+
+        let context = stack.newTaskContext()
+        let totals: Int = try await context.perform {
+            let request = TDDStored.fetchRequest() as NSFetchRequest<TDDStored>
+            return try context.count(for: request)
+        }
+        #expect(totals == 0)
+    }
+}
+
+/// `onStatus` is called off the test's own isolation.
+final class Collected<Value: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: [Value] = []
+
+    var values: [Value] {
+        lock.withLock { stored }
+    }
+
+    func append(_ value: Value) {
+        lock.withLock { stored.append(value) }
     }
 }

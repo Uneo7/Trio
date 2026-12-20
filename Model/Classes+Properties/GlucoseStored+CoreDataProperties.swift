@@ -15,6 +15,7 @@ public extension GlucoseStored {
     @NSManaged var isUploadedToNS: Bool
     @NSManaged var isUploadedToTidepool: Bool
     @NSManaged var smoothedGlucose: NSDecimalNumber?
+    @NSManaged var syncIdentifier: String?
 }
 
 extension GlucoseStored: Identifiable {}

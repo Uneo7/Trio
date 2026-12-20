@@ -14,6 +14,24 @@ struct TesseraInsulinSnapshot: Sendable {
         self.actionDuration = actionDuration
         self.peakTime = peakTime
     }
+
+    /// The app owns the insulin type. The insulin curve in the settings is the only source.
+    init(curve: InsulinCurve, actionDuration: Decimal?, peakTime: Decimal?) {
+        self.init(
+            insulinType: TesseraInsulinSnapshot.insulinType(for: curve),
+            actionDuration: actionDuration,
+            peakTime: peakTime
+        )
+    }
+
+    /// The reverse of `SettingsManager.updateInsulinCurve`. A bilinear curve names no insulin.
+    static func insulinType(for curve: InsulinCurve) -> String? {
+        switch curve {
+        case .rapidActing: return "novolog"
+        case .ultraRapid: return "fiasp"
+        case .bilinear: return nil
+        }
+    }
 }
 
 /// The Tessera path and the LoopKit path meet on `PumpEventStored` and nowhere else.
@@ -21,15 +39,18 @@ final class TesseraPumpEventStore: PumpEventStoring {
     private let makeContext: @Sendable() -> NSManagedObjectContext
     private let insulinSnapshot: @Sendable() -> TesseraInsulinSnapshot
     private let didChange: @Sendable() -> Void
+    private let onStatus: @Sendable(TesseraStatusReport) -> Void
 
     init(
         makeContext: @escaping @Sendable() -> NSManagedObjectContext = { CoreDataStack.shared.newTaskContext() },
         insulinSnapshot: @escaping @Sendable() -> TesseraInsulinSnapshot = { TesseraInsulinSnapshot() },
-        didChange: @escaping @Sendable() -> Void = {}
+        didChange: @escaping @Sendable() -> Void = {},
+        onStatus: @escaping @Sendable(TesseraStatusReport) -> Void = { _ in }
     ) {
         self.makeContext = makeContext
         self.insulinSnapshot = insulinSnapshot
         self.didChange = didChange
+        self.onStatus = onStatus
     }
 
     func reconcile(_ doses: [DoseEvent], withdrawn: [String]) async throws -> DoseReconciliation {
@@ -119,6 +140,7 @@ final class TesseraPumpEventStore: PumpEventStoring {
                 warning(.storage, "Saving pump status failed", error: error)
             }
         }
+        onStatus(TesseraStatusReport(status))
     }
 
     /// An empty identifier would give every record of that kind one shared identity.
@@ -154,6 +176,55 @@ final class TesseraPumpEventStore: PumpEventStoring {
             }
         case .alarm:
             return .pumpAlarm
+        // Trio has no row of its own for these. They carry no insulin, so they are kept as a dated
+        // note: the record of what the pump did stays, and nothing reads it as delivery.
+        case .alarmCleared,
+             .basalProfileChanged,
+             .clockChanged,
+             .dailyTotal,
+             .limitChanged:
+            return .nsNote
+        }
+    }
+
+    /// What a note row says. The pump's own daily total is not Trio's: `TDDStored` holds what Trio
+    /// counted from the dose stream, and the two accounts must not be mixed.
+    static func note(of kind: DoseEvent.Kind) -> String? {
+        switch kind {
+        case let .dailyTotal(delivered):
+            return String(
+                localized: "Pump daily total: \(delivered.units.formatted()) U",
+                comment: "Pump event in history"
+            )
+        case let .clockChanged(from):
+            return String(
+                localized: "Pump clock changed from \(from.formatted(date: .abbreviated, time: .shortened))",
+                comment: "Pump event in history"
+            )
+        case .basalProfileChanged:
+            return String(localized: "Basal profile changed on the pump", comment: "Pump event in history")
+        case let .limitChanged(limit):
+            switch limit {
+            case let .maximumBolus(value, _):
+                return String(
+                    localized: "Maximum bolus changed to \(value.units.formatted()) U",
+                    comment: "Pump event in history"
+                )
+            case let .maximumBasalRate(value, _):
+                return String(
+                    localized: "Maximum basal rate changed to \(value.unitsPerHour.formatted()) U/h",
+                    comment: "Pump event in history"
+                )
+            case let .bolusStep(value):
+                return String(
+                    localized: "Bolus step changed to \(value.units.formatted()) U",
+                    comment: "Pump event in history"
+                )
+            }
+        case .alarmCleared:
+            return String(localized: "Alarm cleared", comment: "Pump event in history")
+        default:
+            return nil
         }
     }
 
@@ -214,6 +285,7 @@ final class TesseraPumpEventStore: PumpEventStoring {
         row.type = type.rawValue
         row.syncIdentifier = identity
         row.isMutable = dose.isMutable
+        row.note = note(of: dose.kind)
         row.isUploadedToNS = false
         row.isUploadedToHealth = false
         row.isUploadedToTidepool = false
