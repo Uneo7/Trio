@@ -26,7 +26,7 @@ extension Home {
         }
 
         func pumpReservoir() async -> Decimal? {
-            apsManager.pumpManager?.currentReservoir
+            apsManager.pumpManager?.currentReservoir ?? deviceManager.externalReservoir.value
         }
 
         func getBasalProfile() async -> [BasalProfileEntry] {

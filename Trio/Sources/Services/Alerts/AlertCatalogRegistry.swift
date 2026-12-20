@@ -53,7 +53,7 @@ enum AlertCatalogRegistry {
     /// An alarm kind the driver does not name keeps its pump code, so it has
     /// no entry of its own and lands here.
     private static func openSourceAidAlarmEntry(for identifier: Alert.Identifier) -> Alert.CatalogEntry? {
-        guard identifier.managerIdentifier == "OpenSourceAidPump",
+        guard identifier.managerIdentifier == "open-source-aid-pump",
               identifier.alertIdentifier.hasPrefix("alarm.code.")
         else { return nil }
         return Alert.CatalogEntry(
@@ -157,38 +157,39 @@ private extension AlertCatalogRegistry {
 
 private extension AlertCatalogRegistry {
     static let openSourceAidEntries: [Alert.CatalogEntry] = [
-        addEntry("OpenSourceAidPump", "alarm.occlusion", .critical, "Occlusion", "Delivery", .occlusion),
-        addEntry("OpenSourceAidPump", "alarm.reservoirLow", .timeSensitive, "Low Reservoir", "Reservoir", .reservoirLow),
-        addEntry("OpenSourceAidPump", "alarm.reservoirEmpty", .critical, "Empty Reservoir", "Reservoir", .reservoirEmpty),
-        addEntry("OpenSourceAidPump", "alarm.batteryLow", .timeSensitive, "Low Pump Battery", "Battery", .pumpBatteryLow),
-        addEntry("OpenSourceAidPump", "alarm.batteryEmpty", .critical, "Empty Pump Battery", "Battery", .pumpBatteryEmpty),
-        addEntry("OpenSourceAidPump", "alarm.autoOff", .critical, "Pump Switched Off", "Hardware", .deviceShutdownImminent),
-        addEntry("OpenSourceAidPump", "alarm.noDelivery", .critical, "No Delivery", "Delivery", .hardwareFault),
+        addEntry("open-source-aid-pump", "alarm.occlusion", .critical, "Occlusion", "Delivery", .occlusion),
+        addEntry("open-source-aid-pump", "alarm.reservoirLow", .timeSensitive, "Low Reservoir", "Reservoir", .reservoirLow),
+        addEntry("open-source-aid-pump", "alarm.reservoirEmpty", .critical, "Empty Reservoir", "Reservoir", .reservoirEmpty),
+        addEntry("open-source-aid-pump", "alarm.batteryLow", .timeSensitive, "Low Pump Battery", "Battery", .pumpBatteryLow),
+        addEntry("open-source-aid-pump", "alarm.batteryEmpty", .critical, "Empty Pump Battery", "Battery", .pumpBatteryEmpty),
+        addEntry("open-source-aid-pump", "alarm.autoOff", .critical, "Pump Switched Off", "Hardware", .deviceShutdownImminent),
+        addEntry("open-source-aid-pump", "alarm.noDelivery", .critical, "No Delivery", "Delivery", .hardwareFault),
         addEntry(
-            "OpenSourceAidPump", "alarm.batteryRemoved", .critical,
+            "open-source-aid-pump", "alarm.batteryRemoved", .critical,
             "Pump Battery Removed", "Battery", .pumpBatteryEmpty
         ),
         addEntry(
-            "OpenSourceAidPump", "alarm.batteryRejected", .critical,
+            "open-source-aid-pump", "alarm.batteryRejected", .critical,
             "Pump Battery Refused", "Battery", .pumpBatteryEmpty
         ),
         addEntry(
-            "OpenSourceAidPump", "alarm.lipoDischarged", .critical,
+            "open-source-aid-pump", "alarm.lipoDischarged", .critical,
             "Backup Battery Empty", "Battery", .pumpBatteryEmpty
         ),
-        addEntry("OpenSourceAidPump", "alarm.noCartridge", .critical, "No Reservoir", "Reservoir", .reservoirEmpty),
-        addEntry("OpenSourceAidPump", "alarm.deviceError", .critical, "Pump Fault", "Hardware", .hardwareFault),
-        addEntry("OpenSourceAidPump", "alarm.userTest", .active, "Alarm Test", "Hardware", .unspecified),
-        addEntry("OpenSourceAidPump", "alarm.rewindFailed", .timeSensitive, "Rewind Failed", "Hardware", .hardwareFault),
-        addEntry("OpenSourceAidPump", "alarm.primeFailed", .timeSensitive, "Priming Failed", "Hardware", .hardwareFault),
-        addEntry("OpenSourceAidPump", "alarm.endOfLife", .critical, "Pump End Of Life", "Lifecycle", .deviceExpired),
-        addEntry("OpenSourceAidPump", "alarm.bolusCancelled", .timeSensitive, "Bolus Stopped", "Delivery", .unspecified),
+        addEntry("open-source-aid-pump", "alarm.noCartridge", .critical, "No Reservoir", "Reservoir", .reservoirEmpty),
+        addEntry("open-source-aid-pump", "alarm.cartridgeError", .critical, "Reservoir Fault", "Reservoir", .hardwareFault),
+        addEntry("open-source-aid-pump", "alarm.deviceError", .critical, "Pump Fault", "Hardware", .hardwareFault),
+        addEntry("open-source-aid-pump", "alarm.userTest", .active, "Alarm Test", "Hardware", .unspecified),
+        addEntry("open-source-aid-pump", "alarm.rewindFailed", .timeSensitive, "Rewind Failed", "Hardware", .hardwareFault),
+        addEntry("open-source-aid-pump", "alarm.primeFailed", .timeSensitive, "Priming Failed", "Hardware", .hardwareFault),
+        addEntry("open-source-aid-pump", "alarm.endOfLife", .critical, "Pump End Of Life", "Lifecycle", .deviceExpired),
+        addEntry("open-source-aid-pump", "alarm.bolusCancelled", .timeSensitive, "Bolus Stopped", "Delivery", .unspecified),
         addEntry(
-            "OpenSourceAidPump", "alarm.tempBasalEnded", .active,
+            "open-source-aid-pump", "alarm.tempBasalEnded", .active,
             "Temporary Basal Rate Ended", "Delivery", .unspecified
         ),
-        addEntry("OpenSourceAidPump", "alarm.pumpStopped", .critical, "Pump Stopped", "Delivery", .hardwareFault),
-        addEntry("OpenSourceAidPump", "alarm.bleFailed", .timeSensitive, "Bluetooth Problem", "Connectivity", .unspecified)
+        addEntry("open-source-aid-pump", "alarm.pumpStopped", .critical, "Pump Stopped", "Delivery", .hardwareFault),
+        addEntry("open-source-aid-pump", "alarm.bleFailed", .timeSensitive, "Bluetooth Problem", "Connectivity", .unspecified)
     ]
 }
 

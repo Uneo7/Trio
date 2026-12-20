@@ -14,8 +14,10 @@ import Swinject
 import TandemKit
 import UserNotifications
 
-protocol DeviceDataManager {
+protocol DeviceDataManager: TesseraStatusReceiving {
     var pumpManager: PumpManagerUI? { get set }
+    /// The reservoir level that a device reported last. The device is not a LoopKit pump manager.
+    var externalReservoir: CurrentValueSubject<Decimal?, Never> { get }
     var bluetoothManager: BluetoothStateManager { get }
     var loopInProgress: Bool { get set }
     var pumpDisplayState: CurrentValueSubject<PumpDisplayState?, Never> { get }
@@ -39,6 +41,7 @@ private let accessLock = NSRecursiveLock(label: "BaseDeviceDataManager.accessLoc
 
 final class BaseDeviceDataManager: DeviceDataManager, Injectable {
     private let processQueue = DispatchQueue.markedQueue(label: "BaseDeviceDataManager.processQueue", qos: .userInitiated)
+    let externalReservoir = CurrentValueSubject<Decimal?, Never>(nil)
     private static let legacyReservoirFile = "monitor/reservoir.json"
     @Injected() private var pumpHistoryStorage: PumpHistoryStorage!
     @Injected() private var pumpStatusStorage: PumpStatusStorage!
@@ -420,8 +423,13 @@ extension BaseDeviceDataManager: PumpManagerDelegate {
     /// update. A pump that does not report a battery (e.g. a pod) still writes a row, with
     /// `display` false, which is what hides the pill.
     private func storeBatteryStatus(_ status: PumpManagerStatus) {
-        let percent = Int((status.pumpBatteryChargeRemaining ?? 1) * 100)
-        let display = status.pumpBatteryChargeRemaining != nil
+        storeBatteryLevel(percent: status.pumpBatteryChargeRemaining.map { Int($0 * 100) })
+    }
+
+    /// `percent` is nil for a device that reports no battery.
+    private func storeBatteryLevel(percent reported: Int?) {
+        let percent = reported ?? 100
+        let display = reported != nil
 
         let context = CoreDataStack.shared.newTaskContext()
         context.name = "storeBatteryStatus"
@@ -748,6 +756,23 @@ extension PumpManager {
             return Decimal(mock.state.reservoirUnitsRemaining)
         default:
             return nil
+        }
+    }
+}
+
+// MARK: - Devices off the LoopKit path
+
+extension BaseDeviceDataManager {
+    /// A device that is not on the LoopKit path reports its status. The screen reads the same rows.
+    func receive(_ report: TesseraStatusReport) {
+        externalReservoir.send(report.reservoir)
+        storeBatteryLevel(percent: report.batteryPercent)
+        pumpActivatedAtDate.send(report.replacedAt)
+        pumpExpiresAtDate.send(report.expiresAt)
+        processQueue.async {
+            self.broadcaster.notify(PumpReservoirObserver.self, on: self.processQueue) {
+                $0.pumpReservoirDidChange(report.reservoir)
+            }
         }
     }
 }
