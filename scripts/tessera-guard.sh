@@ -20,8 +20,16 @@ KIT="${TESSERAKIT_PATH:-../open-source-aid/TesseraKit}"
 }
 
 # The guard runs from the TesseraKit checkout, so these paths are absolute.
+#
+# ServiceAssembly builds the Tessera path. An import of LoopKit here puts the
+# path back on LoopKit, thus the guard scans it with the path itself.
 ROOT=$(pwd)
-FILES=$(find "$ROOT/Trio/Sources/Tessera" "$ROOT/TrioTests/TesseraTests" -name '*.swift' | sort)
+# The delivery seam is scanned too. It is what both pump paths speak, so one
+# LoopKit type in it would put the Tessera path back on LoopKit.
+FILES=$(find "$ROOT/Trio/Sources/Tessera" "$ROOT/Trio/Sources/Dosing" "$ROOT/TrioTests/TesseraTests" \
+    -name '*.swift' | sort)
+FILES="$FILES
+$ROOT/Trio/Sources/Assemblies/ServiceAssembly.swift"
 [ -n "$FILES" ] || { printf 'tessera-guard: no files to scan\n' >&2; exit 1; }
 
 # shellcheck disable=SC2086

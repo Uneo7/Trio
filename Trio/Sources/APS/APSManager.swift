@@ -40,6 +40,14 @@ protocol APSManager {
     func roundBolus(amount: Decimal) -> Decimal
     var lastError: CurrentValueSubject<Error?, Never> { get }
     func cancelBolus(_ callback: ((Bool, String) -> Void)?) async
+    /// Reads again which pump path has a device. The loop does this on every tick.
+    func refreshPumpPath() async
+    /// Stops delivery on the attached pump, whichever path drives it.
+    func suspendDelivery() async -> DosingOutcome
+    /// Starts delivery again on the attached pump, whichever path drives it.
+    func resumeDelivery() async -> DosingOutcome
+    /// Lays the user's basal profile on the attached pump, whichever path drives it.
+    func syncBasalSchedule(_ entries: [(startOffset: TimeInterval, rate: Decimal)]) async -> DosingOutcome
     var iobFileDidUpdate: PassthroughSubject<Void, Never> { get }
 }
 
@@ -76,6 +84,9 @@ enum BolusEnactmentResult {
     /// The result of a bolus that threw `error`.
     static func failure(message: String, error: Error) -> BolusEnactmentResult {
         if case PumpManagerError.uncertainDelivery = error {
+            return .uncertainDelivery(message: message, error: error)
+        }
+        if case DosingError.uncertainDelivery = error {
             return .uncertainDelivery(message: message, error: error)
         }
         if case let APSError.pumpError(pumpError) = error, case PumpManagerError.uncertainDelivery = pumpError {
@@ -176,6 +187,7 @@ final class BaseAPSManager: APSManager, Injectable {
     @Injected() private var tddStorage: TDDStorage!
     @Injected() private var broadcaster: Broadcaster!
     @Injected() private var trioAlertManager: TrioAlertManager!
+    @Injected() private var tesseraPumps: TesseraPumpService!
     @Persisted(key: "lastLoopStartDate") private var lastLoopStartDate: Date = .distantPast
     private var lastDosingMode: DosingMode?
     @Persisted(key: "lastLoopDate") var lastLoopDate: Date = .distantPast {
@@ -207,6 +219,22 @@ final class BaseAPSManager: APSManager, Injectable {
     }
 
     var bluetoothManager: BluetoothStateManager? { deviceDataManager.bluetoothManager }
+
+    /// The seam. The loop and the controls dose through this, not through a
+    /// stack. `nil` when no path has a device.
+    private var router: PumpDosingRouter!
+    private var tesseraDosing: TesseraPumpDosing!
+
+    private var dosing: (any PumpDosing)? { router.current }
+
+    /// The TesseraKit path has no `DoseProgressReporter`. The coordinator's
+    /// snapshot carries the same two facts.
+    private func apply(_ update: TesseraPumpUpdate) {
+        // The LoopKit path reports the same two facts for itself.
+        guard pumpManager == nil else { return }
+        isSuspended = update.isSuspended
+        bolusProgress.send(update.bolusFraction)
+    }
 
     @Persisted(key: "isManualTempBasal") var isManualTempBasal: Bool = false
 
@@ -252,6 +280,13 @@ final class BaseAPSManager: APSManager, Injectable {
 
     init(resolver: Resolver) {
         injectServices(resolver)
+        tesseraDosing = TesseraPumpDosing(service: tesseraPumps) { [weak self] update in
+            self?.apply(update)
+        }
+        router = PumpDosingRouter(paths: [
+            { [weak self] in self?.pumpManager.map { LoopKitPumpDosing($0) } },
+            { [weak self] in self?.tesseraDosing }
+        ])
         openAPS = OpenAPS(storage: storage, tddStorage: tddStorage, glucoseStorage: glucoseStorage, carbsStorage: carbsStorage)
         lastDosingMode = settingsManager.settings.dosingMode
         broadcaster.register(SettingsObserver.self, observer: self)
@@ -350,7 +385,8 @@ final class BaseAPSManager: APSManager, Injectable {
             // not set")` and surface a modal banner on top of the pod
             // activation sheet, closing the sheet (reported by tester during
             // O5 pairing).
-            guard self.pumpManager != nil else {
+            await self.router.refresh()
+            guard self.dosing != nil else {
                 debug(.loop, "Loop skipped: no pump configured")
                 return
             }
@@ -489,16 +525,15 @@ final class BaseAPSManager: APSManager, Injectable {
     }
 
     private func verifyStatus() -> Error? {
-        guard let pump = pumpManager else {
+        guard let state = dosing?.state else {
             return APSError.invalidPumpState(message: String(localized: "Pump not set"))
         }
-        let status = pump.status.pumpStatus
 
-        guard !status.bolusing else {
+        guard !state.isBolusing else {
             return APSError.invalidPumpState(message: String(localized: "Pump is bolusing"))
         }
 
-        guard !status.suspended else {
+        guard !state.isSuspended else {
             return APSError.invalidPumpState(message: String(localized: "Pump suspended"))
         }
 
@@ -520,13 +555,13 @@ final class BaseAPSManager: APSManager, Injectable {
 
     /// Calculates and stores the Total Daily Dose (TDD)
     private func calculateAndStoreTDD() async throws {
-        guard let pumpManager else { return }
+        guard let dosing else { return }
 
         let basalProfile = storage.retrieve(OpenAPS.Settings.basalProfile, as: [BasalProfileEntry].self) ?? []
 
         // Calculate TDD; uncovered gaps are inferred from the basal profile in memory
         let tddResult = try await tddStorage.calculateTDD(
-            pumpManager: pumpManager,
+            roundToSupportedBasalRate: { dosing.floorBasalRate(unitsPerHour: Decimal($0)).nearestDouble },
             pumpHistory: pumpHistoryStorage.getPumpHistory(),
             basalProfile: basalProfile
         )
@@ -671,16 +706,14 @@ final class BaseAPSManager: APSManager, Injectable {
     }
 
     /// The paired pump's deliverable basal rates, for the algorithm to round against.
-    /// Rounded to 3 dp because the kits build their tables as `Double(n) / 20` and similar, and the
-    /// resulting binary error would push an entry just above the clean rate it is meant to match.
     private var supportedBasalRates: [Decimal] {
-        (pumpManager?.supportedBasalRates ?? []).map { Decimal($0).rounded(scale: 3) }
+        dosing?.supportedBasalRates ?? []
     }
 
     func roundBolus(amount: Decimal) -> Decimal {
-        guard let pump = pumpManager else { return amount }
-        let rounded = Decimal(pump.roundToSupportedBolusVolume(units: Double(amount)))
-        let maxBolus = Decimal(pump.roundToSupportedBolusVolume(units: Double(settingsManager.pumpSettings.maxBolus)))
+        guard let dosing else { return amount }
+        let rounded = dosing.floorBolus(units: amount)
+        let maxBolus = dosing.floorBolus(units: settingsManager.pumpSettings.maxBolus)
         return min(rounded, maxBolus)
     }
 
@@ -691,6 +724,8 @@ final class BaseAPSManager: APSManager, Injectable {
             completion?(.failed(message: Self.invalidBolusAmountMessage, error: nil))
             return
         }
+
+        await router.refresh()
 
         if let error = verifyStatus() {
             warning(.bolus, "Bolus of \(amount) U not enacted", error: error)
@@ -709,7 +744,7 @@ final class BaseAPSManager: APSManager, Injectable {
             return
         }
 
-        guard let pump = pumpManager else {
+        guard let dosing else {
             completion?(.failed(
                 message: String(localized: "Error! Failed to enact bolus.", comment: "Error message for enacting a bolus"),
                 error: nil
@@ -717,7 +752,7 @@ final class BaseAPSManager: APSManager, Injectable {
             return
         }
 
-        let roundedAmount = pump.roundToSupportedBolusVolume(units: amount)
+        let roundedAmount = dosing.floorBolus(units: Decimal(amount))
 
         guard roundedAmount > 0 else {
             warning(.bolus, "Bolus of \(amount) U not enacted, rounds to 0 U on this pump")
@@ -727,21 +762,9 @@ final class BaseAPSManager: APSManager, Injectable {
 
         debug(.bolus, "Enacting bolus \(roundedAmount) U, \(isSMB ? "automatic" : "manual")")
 
-        do {
-            try await pump.enactBolus(units: roundedAmount, automatic: isSMB)
-            info(.bolus, "Bolus enacted: \(roundedAmount) U, \(isSMB ? "automatic" : "manual")")
-            bolusProgress.send(0)
-            completion?(.enacted(
-                message: String(localized: "Bolus enacted successfully.", comment: "Success message for enacting a bolus")
-            ))
-            if !isSMB {
-                do {
-                    try await determineBasalSync()
-                } catch {
-                    warning(.loop, "Determination after manual bolus failed", error: error)
-                }
-            }
-        } catch let bolusError {
+        let outcome = await dosing.bolus(units: roundedAmount, automatic: isSMB)
+
+        if let bolusError = outcome.error {
             error(.bolus, "Bolus of \(roundedAmount) U failed", error: bolusError)
             lastError.send(APSError.pumpError(bolusError))
             issueAlertForCategory(
@@ -762,7 +785,57 @@ final class BaseAPSManager: APSManager, Injectable {
                 message: String(localized: "Error! Bolus failed with error: \(bolusError.localizedDescription)"),
                 error: bolusError
             ))
+            return
         }
+
+        info(.bolus, "Bolus enacted: \(roundedAmount) U, \(isSMB ? "automatic" : "manual")")
+        bolusProgress.send(0)
+        completion?(.enacted(
+            message: String(localized: "Bolus enacted successfully.", comment: "Success message for enacting a bolus")
+        ))
+        if !isSMB {
+            do {
+                try await determineBasalSync()
+            } catch {
+                warning(.loop, "Determination after manual bolus failed", error: error)
+            }
+        }
+    }
+
+    func refreshPumpPath() async {
+        await router.refresh()
+    }
+
+    func syncBasalSchedule(_ entries: [(startOffset: TimeInterval, rate: Decimal)]) async -> DosingOutcome {
+        await router.refresh()
+        guard let dosing else { return .refused(DosingError.noPump) }
+        return await dosing.syncBasalSchedule(entries)
+    }
+
+    func suspendDelivery() async -> DosingOutcome {
+        await router.refresh()
+        guard let dosing else { return .refused(DosingError.noPump) }
+        let outcome = await dosing.suspend()
+        if let error = outcome.error {
+            warning(.pump, "Suspending delivery failed", error: error)
+            processError(APSError.pumpError(error))
+        } else {
+            info(.pump, "Delivery suspended")
+        }
+        return outcome
+    }
+
+    func resumeDelivery() async -> DosingOutcome {
+        await router.refresh()
+        guard let dosing else { return .refused(DosingError.noPump) }
+        let outcome = await dosing.resume()
+        if let error = outcome.error {
+            warning(.pump, "Resuming delivery failed", error: error)
+            processError(APSError.pumpError(error))
+        } else {
+            info(.pump, "Delivery resumed")
+        }
+        return outcome
     }
 
     static let invalidBolusAmountMessage = String(
@@ -771,13 +844,11 @@ final class BaseAPSManager: APSManager, Injectable {
     )
 
     func cancelBolus(_ callback: ((Bool, String) -> Void)?) async {
-        guard let pump = pumpManager, pump.status.pumpStatus.bolusing else { return }
+        await router.refresh()
+        guard let dosing, dosing.state.isBolusing else { return }
         debug(.bolus, "Cancelling bolus")
-        do {
-            _ = try await pump.cancelBolus()
-            info(.bolus, "Bolus cancelled")
-            callback?(true, String(localized: "Bolus cancelled successfully.", comment: "Success message for canceling a bolus"))
-        } catch let cancelError {
+        let outcome = await dosing.cancelBolus()
+        if let cancelError = outcome.error {
             error(.bolus, "Bolus cancellation failed", error: cancelError)
             lastError.send(APSError.pumpError(cancelError))
             issueAlertForCategory(
@@ -792,6 +863,9 @@ final class BaseAPSManager: APSManager, Injectable {
                     comment: "Error message for canceling a bolus"
                 )
             )
+        } else {
+            info(.bolus, "Bolus cancelled")
+            callback?(true, String(localized: "Bolus cancelled successfully.", comment: "Success message for canceling a bolus"))
         }
         clearBolusReporter()
     }
@@ -824,17 +898,15 @@ final class BaseAPSManager: APSManager, Injectable {
             return TempBasal(duration: duration, rate: rate, temp: .absolute, timestamp: date)
         }
 
-        guard let state = pumpManager?.status.basalDeliveryState else { return fetchedTempBasal }
+        guard let basal = dosing?.state.basal else { return fetchedTempBasal }
 
-        switch state {
-        case .active,
-             .pumpInoperable:
+        switch basal {
+        case .scheduled:
             return TempBasal(duration: 0, rate: 0, temp: .absolute, timestamp: date)
-        case let .tempBasal(dose):
-            let rate = Decimal(dose.unitsPerHour)
-            let durationMin = max(0, Int((dose.endDate.timeIntervalSince1970 - date.timeIntervalSince1970) / 60))
-            return TempBasal(duration: durationMin, rate: rate, temp: .absolute, timestamp: date)
-        default:
+        case let .temporary(temp):
+            let durationMin = max(0, Int((temp.endDate.timeIntervalSince1970 - date.timeIntervalSince1970) / 60))
+            return TempBasal(duration: durationMin, rate: temp.unitsPerHour, temp: .absolute, timestamp: date)
+        case .unknown:
             return fetchedTempBasal
         }
     }
@@ -847,11 +919,11 @@ final class BaseAPSManager: APSManager, Injectable {
             throw APSError.apsError(message: "Determination not found")
         }
 
-        guard let pump = pumpManager else {
+        guard let dosing else {
             throw APSError.apsError(message: "Pump not set")
         }
 
-        if pump.status.pumpStatus.suspended {
+        if dosing.state.isSuspended {
             info(.loop, "Determination not enacted: pump suspended")
             return false
         }
@@ -864,13 +936,13 @@ final class BaseAPSManager: APSManager, Injectable {
         let (rateDecimal, durationInSeconds, smbToDeliver) = try await setValues(determinationID: determinationID)
 
         if let rate = rateDecimal, let duration = durationInSeconds {
-            try await performBasal(pump: pump, rate: rate, duration: duration)
+            try await performBasal(dosing, rate: rate, duration: duration)
             info(.loop, "Temp basal enacted: \(rate) U/h for \(Int(duration / 60)) min")
         }
 
         // only perform a bolus if smbToDeliver is > 0
         if let smb = smbToDeliver, smb.compare(NSDecimalNumber(value: 0)) == .orderedDescending {
-            try await performBolus(pump: pump, smbToDeliver: smb)
+            try await performBolus(dosing, smbToDeliver: smb)
             info(.loop, "SMB enacted: \(smb) U")
         }
         return true
@@ -895,18 +967,25 @@ final class BaseAPSManager: APSManager, Injectable {
         }
     }
 
-    private func performBasal(pump: PumpManager, rate: NSDecimalNumber, duration: TimeInterval) async throws {
-        // the algorithm already floored this against the pump's own table, so don't floor it
-        // again here: the Decimal -> Double hop can land a hair low and cost a whole increment
-        let unitsPerHour = rate.decimalValue.nearestDouble
-        if pump.roundToSupportedBasalRate(unitsPerHour: unitsPerHour) != unitsPerHour {
+    private func performBasal(_ dosing: any PumpDosing, rate: NSDecimalNumber, duration: TimeInterval) async throws {
+        // the algorithm already floored this against the pump's own table, so don't floor it again here
+        let unitsPerHour = rate.decimalValue
+        if dosing.floorBasalRate(unitsPerHour: unitsPerHour) != unitsPerHour {
             debug(.pump, "Temp basal \(unitsPerHour) U/h is not on the pump's rate table")
         }
-        try await pump.enactTempBasal(unitsPerHour: unitsPerHour, for: duration)
+        let outcome = await dosing.tempBasal(unitsPerHour: unitsPerHour, duration: duration)
+        if let error = outcome.error {
+            debug(.pump, "Temp basal command failed: \(unitsPerHour) U/h for \(Int(duration / 60)) min")
+            throw error
+        }
     }
 
-    private func performBolus(pump: PumpManager, smbToDeliver: NSDecimalNumber) async throws {
-        try await pump.enactBolus(units: smbToDeliver.decimalValue.nearestDouble, automatic: true)
+    private func performBolus(_ dosing: any PumpDosing, smbToDeliver: NSDecimalNumber) async throws {
+        let outcome = await dosing.bolus(units: smbToDeliver.decimalValue, automatic: true)
+        if let error = outcome.error {
+            debug(.pump, "Bolus command failed: \(smbToDeliver) U")
+            throw error
+        }
         bolusProgress.send(0)
     }
 
@@ -1117,49 +1196,6 @@ final class BaseAPSManager: APSManager, Injectable {
     }
 }
 
-private extension PumpManager {
-    func enactTempBasal(unitsPerHour: Double, for duration: TimeInterval) async throws {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            self.enactTempBasal(decisionId: nil, unitsPerHour: unitsPerHour, for: duration) { error in
-                if let error = error {
-                    debug(.pump, "Temp basal command failed: \(unitsPerHour) U/h for \(Int(duration / 60)) min")
-                    continuation.resume(throwing: error)
-                } else {
-                    continuation.resume(returning: ())
-                }
-            }
-        }
-    }
-
-    func enactBolus(units: Double, automatic: Bool) async throws {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            let automaticValue = automatic ? BolusActivationType.automatic : BolusActivationType.manualRecommendationAccepted
-
-            self.enactBolus(decisionId: nil, units: units, activationType: automaticValue) { error in
-                if let error = error {
-                    debug(.pump, "Bolus command failed: \(units) U")
-                    continuation.resume(throwing: error)
-                } else {
-                    continuation.resume(returning: ())
-                }
-            }
-        }
-    }
-
-    func cancelBolus() async throws -> DoseEntry? {
-        try await withCheckedThrowingContinuation { continuation in
-            self.cancelBolus { result in
-                switch result {
-                case let .success(dose):
-                    continuation.resume(returning: dose)
-                case let .failure(error):
-                    continuation.resume(throwing: APSError.pumpError(error))
-                }
-            }
-        }
-    }
-}
-
 extension BaseAPSManager: SettingsObserver {
     func settingsDidChange(_ settings: TrioSettings) {
         let previous = lastDosingMode
@@ -1174,18 +1210,18 @@ extension BaseAPSManager: SettingsObserver {
 
     /// Clears a Trio-set temp so a basal test starts from the scheduled rate.
     private func cancelAutomaticTempBasal() async {
-        guard let pump = pumpManager else { return }
+        guard let dosing else { return }
 
         // A temp the user set on the pump is theirs to cancel.
         guard !isManualTempBasal else { return }
-        guard case let .tempBasal(dose) = pump.status.basalDeliveryState, dose.automatic ?? true else { return }
+        guard case let .temporary(temp) = dosing.state.basal, temp.isAutomatic else { return }
 
-        do {
-            try await pump.enactTempBasal(unitsPerHour: 0, for: 0)
-            info(.pump, "Temp basal cancelled for basal testing")
-        } catch {
+        let outcome = await dosing.tempBasal(unitsPerHour: 0, duration: 0)
+        if let error = outcome.error {
             warning(.pump, "Cancelling temp basal for basal testing failed", error: error)
             processError(APSError.pumpError(error))
+        } else {
+            info(.pump, "Temp basal cancelled for basal testing")
         }
     }
 }

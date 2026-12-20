@@ -93,7 +93,13 @@ extension Foundation.Notification.Name {
 
         // Restores the pump on the TesseraKit path, if this build has a driver for it.
         let tesseraPumps = resolver.resolve(TesseraPumpService.self)!
-        Task { try? await tesseraPumps.restore() }
+        let apsManager = resolver.resolve(APSManager.self)!
+        let deviceState = resolver.resolve(TesseraDeviceStateStore.self)!
+        Task {
+            await TesseraLegacyPairing.migrate(descriptors: tesseraPumps.offeredPumps, store: deviceState)
+            try? await tesseraPumps.restore()
+            await apsManager.refreshPumpPath()
+        }
 
         startTelemetry()
     }

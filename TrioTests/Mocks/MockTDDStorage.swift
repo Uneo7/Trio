@@ -1,9 +1,8 @@
-import LoopKitUI
 @testable import Trio
 
 struct MockTDDStorage: TDDStorage {
     func calculateTDD(
-        pumpManager _: any LoopKitUI.PumpManagerUI,
+        roundToSupportedBasalRate _: @escaping (Double) -> Double,
         pumpHistory _: [Trio.PumpHistoryEvent],
         basalProfile _: [Trio.BasalProfileEntry]
     ) async throws -> Trio.TDDResult {

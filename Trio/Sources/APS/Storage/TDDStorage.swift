@@ -1,11 +1,10 @@
 import CoreData
 import Foundation
-import LoopKitUI
 import Swinject
 
 protocol TDDStorage {
     func calculateTDD(
-        pumpManager: any PumpManagerUI,
+        roundToSupportedBasalRate: @escaping (Double) -> Double,
         pumpHistory: [PumpHistoryEvent],
         basalProfile: [BasalProfileEntry]
     ) async throws
@@ -37,12 +36,12 @@ final class BaseTDDStorage: TDDStorage, Injectable {
 
     /// Main function to calculate TDD from pump history
     /// - Parameters:
-    ///   - pumpManager: Representation of paired pump's PumpManagerUI
+    ///   - roundToSupportedBasalRate: The attached pump's basal rounding, from the delivery seam
     ///   - pumpHistory: Array of pump history events
     ///   - basalProfile: Schedule used to infer delivery for uncovered gaps
     /// - Returns: TDDResult containing all calculated values
     func calculateTDD(
-        pumpManager: any PumpManagerUI,
+        roundToSupportedBasalRate: @escaping (Double) -> Double,
         pumpHistory: [PumpHistoryEvent],
         basalProfile: [BasalProfileEntry]
     ) async throws -> TDDResult {
@@ -90,12 +89,12 @@ final class BaseTDDStorage: TDDStorage, Injectable {
         async let bolusInsulin = calculateBolusInsulin(bolusEvents)
         async let scheduledBasalInsulin = calculateScheduledBasalInsulin(
             scheduledBasalSegments,
-            roundToSupportedBasalRate: pumpManager.roundToSupportedBasalRate
+            roundToSupportedBasalRate: roundToSupportedBasalRate
         )
         async let tempBasalInsulin = calculateTempBasalInsulin(
             tempBasalEvents, suspensions: suspensions,
             now: now,
-            roundToSupportedBasalRate: pumpManager.roundToSupportedBasalRate
+            roundToSupportedBasalRate: roundToSupportedBasalRate
         )
         async let weightedAverage = calculateWeightedAverage()
 

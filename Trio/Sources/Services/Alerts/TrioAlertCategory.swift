@@ -149,7 +149,8 @@ enum TrioAlertClassifier {
 
     private static func categorize(pumpError: Error) -> TrioAlertCategory {
         let description = String(describing: pumpError).lowercased()
-        if description.contains("uncertaindelivery") || description.contains("unacknowledged")
+        if description.contains("uncertaindelivery") || description.contains("deliveryuncertain")
+            || description.contains("unacknowledged")
             || description.contains("bolus may have failed")
         {
             return .deliveryUncertain
