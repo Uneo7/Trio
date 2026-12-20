@@ -83,7 +83,11 @@ import TesseraKit
     func open(_ link: URL) async {
         // A device reads only a scheme it declares. A link it never asked for
         // carries a secret it has no business seeing.
-        guard let scheme = link.scheme?.lowercased(), linkSchemes.contains(scheme) else { return }
+        guard let scheme = link.scheme?.lowercased(), linkSchemes.contains(scheme) else {
+            warning(.pump, "tessera setup: the device does not read \(link.scheme ?? "a link with no scheme")")
+            return
+        }
+        info(.pump, "tessera setup: reading a \(scheme) link")
         note = await device.open(link).note
         await advance()
     }
@@ -128,9 +132,16 @@ import TesseraKit
 
     private func send(_ change: SettingsChange) async {
         runningID = change.id
+        info(.pump, "tessera setup: running \(change.id)")
         let outcome = await device.apply(change)
         runningID = nil
         note = outcome.note
+        switch outcome {
+        case .applied:
+            info(.pump, "tessera setup: \(change.id) done")
+        case let .refused(reason):
+            warning(.pump, "tessera setup: \(change.id) refused, \(reason)")
+        }
         await advance()
     }
 
@@ -142,6 +153,7 @@ import TesseraKit
     /// the same step, and the reason is already in the note.
     private func show(_ step: SetupStep?) async {
         guard let step else {
+            info(.pump, "tessera setup: the device says the setup is done")
             phase = .complete
             page = SettingsPage()
             stop()

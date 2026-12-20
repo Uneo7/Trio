@@ -118,6 +118,7 @@ final class PumpDosingRouter {
         for path in paths {
             if let pump = path(), pump.isAttached { return pump }
         }
+        warning(.pump, "dosing: no path has a pump, nothing can be delivered")
         return nil
     }
 

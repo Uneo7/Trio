@@ -25,7 +25,10 @@ final class TesseraGlucoseStore: GlucoseStoring {
         let candidates = samples
             .filter { $0.date <= now }
             .sorted { $0.date < $1.date }
-        guard !candidates.isEmpty else { return [] }
+        guard !candidates.isEmpty else {
+            debug(.cgm, "tessera glucose: \(samples.count) sample(s) offered, none is in the past")
+            return []
+        }
 
         let context = makeContext()
         context.name = "tesseraStoreGlucose"
@@ -76,6 +79,8 @@ final class TesseraGlucoseStore: GlucoseStoring {
             return fresh
         }
 
+        let dropped = candidates.count - stored.count
+        debug(.cgm, "tessera glucose: stored \(stored.count), dropped \(dropped) already held")
         if !stored.isEmpty { didChange() }
         return stored
     }

@@ -25,12 +25,18 @@ import Foundation
     /// Returns whether the link is one a device answers. A link nobody
     /// answers is left for the rest of the app to route.
     @discardableResult func offer(_ url: URL) -> Bool {
-        guard let scheme = url.scheme?.lowercased(), schemes().contains(scheme) else { return false }
-        if let listener {
-            listener(url)
-        } else {
-            pending = url
+        // The link carries a secret, so its text never reaches the log.
+        guard let scheme = url.scheme?.lowercased(), schemes().contains(scheme) else {
+            debug(.pump, "tessera link: no device reads \(url.scheme ?? "a link with no scheme")")
+            return false
         }
+        guard let listener else {
+            debug(.pump, "tessera link: holding a \(scheme) link until a screen reads it")
+            pending = url
+            return true
+        }
+        debug(.pump, "tessera link: handing a \(scheme) link to the open screen")
+        listener(url)
         return true
     }
 

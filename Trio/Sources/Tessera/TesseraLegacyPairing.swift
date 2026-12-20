@@ -21,13 +21,31 @@ enum TesseraLegacyPairing {
         defaults: UserDefaults = .standard,
         legacyState: () -> [String: Any]? = storedPumpManager
     ) async -> String? {
-        guard !defaults.bool(forKey: migratedKey) else { return nil }
-        guard await store.load(kind: .pump) == nil,
-              let raw = legacyState(),
-              let identifier = raw["managerIdentifier"] as? String,
-              let descriptor = descriptors.first(where: { $0.answers(to: identifier) }),
-              let state = raw["state"] as? [String: Any]
-        else { return nil }
+        guard !defaults.bool(forKey: migratedKey) else {
+            debug(.pump, "legacy pairing: already done, nothing to move")
+            return nil
+        }
+        guard await store.load(kind: .pump) == nil else {
+            debug(.pump, "legacy pairing: a device is already stored, nothing to move")
+            return nil
+        }
+        guard let raw = legacyState() else {
+            debug(.pump, "legacy pairing: no stored pump manager on this phone")
+            return nil
+        }
+        guard let identifier = raw["managerIdentifier"] as? String else {
+            info(.pump, "legacy pairing: the stored pump manager names no manager")
+            return nil
+        }
+        guard let descriptor = descriptors.first(where: { $0.answers(to: identifier) }) else {
+            info(.pump, "legacy pairing: no device in this build answers to \(identifier)")
+            return nil
+        }
+        guard let state = raw["state"] as? [String: Any] else {
+            info(.pump, "legacy pairing: \(identifier) stored no state")
+            return nil
+        }
+        info(.pump, "legacy pairing: moving \(identifier) to \(descriptor.identifier)")
 
         // Set when a device of this build answers to the stored pump. A build with no driver for it must be able
         // to move the pairing later.
@@ -36,12 +54,14 @@ enum TesseraLegacyPairing {
         guard carriesPairing(state),
               let blob = try? PropertyListSerialization.data(fromPropertyList: state, format: .binary, options: 0)
         else {
-            info(.pump, "The stored pairing of \(identifier) is not complete. Pair the pump again.")
+            info(.pump, """
+            legacy pairing: the stored pairing of \(identifier) is not complete             (address: \(state["pumpAddress"] != nil), namespace: \(state["storageNamespace"] != nil),             serial: \(state["pumpSerial"] != nil)). Pair the pump again.
+            """)
             return nil
         }
 
         await store.save(blob, forDevice: descriptor.identifier, kind: .pump)
-        info(.pump, "Moved the pairing of \(identifier) to \(descriptor.identifier)")
+        info(.pump, "legacy pairing: moved \(identifier) to \(descriptor.identifier), \(blob.count) bytes")
         return descriptor.identifier
     }
 

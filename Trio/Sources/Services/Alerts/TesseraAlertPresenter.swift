@@ -14,12 +14,19 @@ final class TesseraAlertPresenter: DeviceAlertPresenting {
     }
 
     func handle(_ event: DeviceAlertEvent) async {
-        guard let manager = alerts() else { return }
+        guard let manager = alerts() else {
+            warning(.alerts, "tessera alerts: no alert manager, the device alert reaches nobody")
+            return
+        }
         switch event {
         case let .issued(alert):
-            manager.issueAlert(Self.alert(from: alert))
+            let built = Self.alert(from: alert)
+            info(.alerts, "tessera alerts: raising \(built.identifier.value), level \(built.interruptionLevel)")
+            manager.issueAlert(built)
         case let .retracted(identifier, _):
-            manager.retractAlert(identifier: Self.identifier(from: identifier))
+            let value = Self.identifier(from: identifier)
+            info(.alerts, "tessera alerts: clearing \(value.value)")
+            manager.retractAlert(identifier: value)
         }
     }
 

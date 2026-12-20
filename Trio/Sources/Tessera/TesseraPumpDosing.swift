@@ -46,6 +46,12 @@ final class TesseraPumpDosing: PumpDosing, @unchecked Sendable {
             return true
         }
         guard changed else { return }
+        switch current {
+        case nil:
+            info(.pump, "tessera dosing: no pump is attached any more")
+        case .some:
+            info(.pump, "tessera dosing: a pump is attached, this path can dose")
+        }
         watch(current)
         // Read the snapshot here too. The stream keeps only the newest value,
         // so a caller that reads the state at once must not find it empty.
@@ -146,46 +152,75 @@ final class TesseraPumpDosing: PumpDosing, @unchecked Sendable {
 
     // MARK: - Commands
 
+    /// Every command the pump is given passes here, so one place states what
+    /// was asked and what came back. An outcome that is not a plain success
+    /// is a warning: the insulin the loop counted on may not be in the body.
+    private func send(
+        _ request: String,
+        _ run: (PumpCoordinator) async -> DeliveryOutcome
+    ) async -> DosingOutcome {
+        guard let coordinator = attached() else {
+            warning(.pump, "tessera dosing: \(request) not sent, no pump is attached")
+            return .refused(DosingError.noPump)
+        }
+        info(.pump, "tessera dosing: \(request)")
+        let outcome = Self.outcome(await run(coordinator))
+        switch outcome {
+        case .enacted:
+            info(.pump, "tessera dosing: \(request) done")
+        case .uncertain:
+            warning(.pump, "tessera dosing: \(request) may or may not have reached the pump")
+        case let .refused(error):
+            warning(.pump, "tessera dosing: \(request) refused, nothing was sent", error: error)
+        case let .failed(error):
+            warning(.pump, "tessera dosing: \(request) failed", error: error)
+        }
+        return outcome
+    }
+
+    private func outOfRange(_ request: String, _ value: Decimal) -> DosingOutcome {
+        warning(.pump, "tessera dosing: \(request) not sent, \(value) is not a whole number of milliunits")
+        return .refused(DosingError.outOfRange)
+    }
+
     func bolus(units: Decimal, automatic: Bool) async -> DosingOutcome {
-        guard let coordinator = attached() else { return .refused(DosingError.noPump) }
-        guard let amount = TesseraInsulinUnits.amount(units) else { return .refused(DosingError.outOfRange) }
+        let request = "bolus \(units) U, \(automatic ? "automatic" : "manual")"
+        guard let amount = TesseraInsulinUnits.amount(units) else { return outOfRange(request, units) }
         let activation: BolusActivation = automatic ? .automatic : .manual
-        return Self.outcome(await coordinator.bolus(amount, activation: activation))
+        return await send(request) { await $0.bolus(amount, activation: activation) }
     }
 
     func cancelBolus() async -> DosingOutcome {
-        guard let coordinator = attached() else { return .refused(DosingError.noPump) }
-        return Self.outcome(await coordinator.cancelBolus())
+        await send("cancel the bolus") { await $0.cancelBolus() }
     }
 
     func tempBasal(unitsPerHour: Decimal, duration: TimeInterval) async -> DosingOutcome {
-        guard let coordinator = attached() else { return .refused(DosingError.noPump) }
-        guard let rate = TesseraInsulinUnits.rate(unitsPerHour) else { return .refused(DosingError.outOfRange) }
+        let request = "temporary basal \(unitsPerHour) U/h for \(Int(duration / 60)) min"
+        guard let rate = TesseraInsulinUnits.rate(unitsPerHour) else { return outOfRange(request, unitsPerHour) }
         // A temp basal of no length cancels the one that runs.
-        guard duration > 0 else { return Self.outcome(await coordinator.cancelTempBasal()) }
-        return Self.outcome(await coordinator.tempBasal(rate, duration: duration))
+        guard duration > 0 else {
+            return await send("cancel the temporary basal") { await $0.cancelTempBasal() }
+        }
+        return await send(request) { await $0.tempBasal(rate, duration: duration) }
     }
 
     func suspend() async -> DosingOutcome {
-        guard let coordinator = attached() else { return .refused(DosingError.noPump) }
-        return Self.outcome(await coordinator.suspend())
+        await send("stop insulin") { await $0.suspend() }
     }
 
     func resume() async -> DosingOutcome {
-        guard let coordinator = attached() else { return .refused(DosingError.noPump) }
-        return Self.outcome(await coordinator.resume())
+        await send("start insulin") { await $0.resume() }
     }
 
     func syncBasalSchedule(_ entries: [(startOffset: TimeInterval, rate: Decimal)]) async -> DosingOutcome {
-        guard let coordinator = attached() else { return .refused(DosingError.noPump) }
+        let request = "basal profile of \(entries.count) entries"
         var schedule: [BasalScheduleEntry] = []
         for entry in entries {
-            guard let rate = TesseraInsulinUnits.rate(entry.rate) else {
-                return .refused(DosingError.outOfRange)
-            }
+            guard let rate = TesseraInsulinUnits.rate(entry.rate) else { return outOfRange(request, entry.rate) }
             schedule.append(BasalScheduleEntry(startOffset: entry.startOffset, rate: rate))
         }
-        return Self.outcome(await coordinator.syncBasalSchedule(schedule))
+        let laid = schedule
+        return await send(request) { await $0.syncBasalSchedule(laid) }
     }
 
     private func attached() -> PumpCoordinator? {

@@ -14,10 +14,12 @@ final class TesseraLoopTrigger: LoopTriggering {
     }
 
     func glucoseDidArrive(_ samples: [GlucoseSample]) async {
+        debug(.pump, "tessera loop: \(samples.count) glucose sample(s) arrived, asking for a loop")
         onGlucose(samples)
     }
 
     func pumpDataDidChange() async {
+        debug(.pump, "tessera loop: the pump data changed, asking for a loop")
         onPumpData()
     }
 }

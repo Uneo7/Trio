@@ -14,11 +14,14 @@ final class TesseraDeviceStateStore: DeviceStateStoring {
 
     func save(_ state: Data?, forDevice identifier: String, kind: DeviceKind) async {
         defaults.set(identifier, forKey: Self.identifierKey(kind))
-        if let state {
-            defaults.set(state, forKey: Self.stateKey(kind))
-        } else {
+        guard let state else {
+            // A device that keeps its identifier but loses its state pairs again.
+            info(.pump, "tessera state: \(identifier) (\(kind.rawValue)) now has no state")
             defaults.removeObject(forKey: Self.stateKey(kind))
+            return
         }
+        debug(.pump, "tessera state: stored \(state.count) bytes for \(identifier) (\(kind.rawValue))")
+        defaults.set(state, forKey: Self.stateKey(kind))
     }
 
     func load(kind: DeviceKind) async -> (identifier: String, state: Data?)? {
@@ -27,6 +30,7 @@ final class TesseraDeviceStateStore: DeviceStateStoring {
     }
 
     func clear(kind: DeviceKind) async {
+        info(.pump, "tessera state: forgetting the stored \(kind.rawValue)")
         defaults.removeObject(forKey: Self.identifierKey(kind))
         defaults.removeObject(forKey: Self.stateKey(kind))
     }

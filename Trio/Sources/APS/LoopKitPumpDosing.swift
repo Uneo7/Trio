@@ -112,7 +112,11 @@ final class LoopKitPumpDosing: PumpDosing {
 
     private static func outcome(_ error: Error?) -> DosingOutcome {
         guard let error else { return .enacted }
-        if case PumpManagerError.uncertainDelivery = error { return .uncertain }
+        if case PumpManagerError.uncertainDelivery = error {
+            warning(.pump, "loopkit dosing: the command may or may not have reached the pump", error: error)
+            return .uncertain
+        }
+        warning(.pump, "loopkit dosing: the command failed", error: error)
         return .failed(error)
     }
 }

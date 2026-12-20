@@ -104,6 +104,14 @@ final class TesseraPumpEventStore: PumpEventStoring {
             return reconciliation
         }
 
+        // The insulin the loop counts comes from these rows, so the count of
+        // each kind is stated on every read.
+        info(
+            .pump,
+            """
+            tessera history: \(doses.count) dose(s) read, \(result.inserted) new, \(result.updated) updated,             \(result.withdrawnRemoteIdentifiers.count) withdrawn
+            """
+        )
         if result.inserted > 0 || result.updated > 0 || !result.withdrawnRemoteIdentifiers.isEmpty {
             didChange()
         }
@@ -140,7 +148,14 @@ final class TesseraPumpEventStore: PumpEventStoring {
                 warning(.storage, "Saving pump status failed", error: error)
             }
         }
-        onStatus(TesseraStatusReport(status))
+        let report = TesseraStatusReport(status)
+        debug(
+            .pump,
+            """
+            tessera status: \(state.rawValue), reservoir \(report.reservoir.map { "\($0) U" } ?? "unknown"),             battery \(report.batteryPercent.map { "\($0)%" } ?? "unknown")
+            """
+        )
+        onStatus(report)
     }
 
     /// An empty identifier would give every record of that kind one shared identity.

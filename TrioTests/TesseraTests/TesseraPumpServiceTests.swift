@@ -204,7 +204,8 @@ import Testing
         await driver.emit(.wantsDeletion)
         #expect(await eventually { await service.coordinator == nil })
         #expect(await driver.deleted)
-        #expect(await deviceState.load(kind: .pump) == nil)
+        // The stored state is cleared on the same path, not with the coordinator.
+        #expect(await eventually { await deviceState.load(kind: .pump) == nil })
     }
 
     @Test("A pump status reaches the status store") func statusIsRecorded() async throws {
