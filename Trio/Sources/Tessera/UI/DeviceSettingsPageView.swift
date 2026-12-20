@@ -45,12 +45,12 @@ struct DevicePageList: View {
                 }
             }
         }
-        .devicePageAlerts(model)
+        .devicePageAlerts(model, onClose: onClose)
     }
 }
 
 extension View {
-    func devicePageAlerts(_ model: any DevicePageDriving) -> some View {
+    func devicePageAlerts(_ model: any DevicePageDriving, onClose: @escaping () -> Void = {}) -> some View {
         alert(
             model.pending?.confirmation.title ?? "",
             isPresented: Binding(
@@ -63,6 +63,7 @@ extension View {
                     pending.confirmation.confirmLabel,
                     role: pending.confirmation.isDestructive ? .destructive : nil
                 ) {
+                    if pending.closesPage { onClose() }
                     Task { await model.confirm() }
                 }
             }
@@ -249,7 +250,8 @@ private struct ActionView: View {
 
     var body: some View {
         Button(role: action.isDestructive ? .destructive : nil) {
-            if action.closesPage { onClose() }
+            // An action that asks first closes once the person confirms.
+            if action.closesPage, action.confirm == nil { onClose() }
             Task { await model.run(action) }
         } label: {
             HStack {

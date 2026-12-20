@@ -24,6 +24,9 @@ import TesseraKit
     struct Pending: Equatable {
         let change: SettingsChange
         let confirmation: SettingsPage.Confirmation
+        /// Read once the person confirms. Closing at the tap would take the
+        /// confirmation down with the page.
+        var closesPage = false
     }
 
     /// What one touch on a row leads to.
@@ -96,7 +99,7 @@ import TesseraKit
         guard action.availability.isOn, !action.isRunning else { return .ignore }
         let change = SettingsChange.run(id: action.id)
         guard let confirmation = action.confirm else { return .send(change) }
-        return .ask(Pending(change: change, confirmation: confirmation))
+        return .ask(Pending(change: change, confirmation: confirmation, closesPage: action.closesPage))
     }
 
     private func act(on intent: Intent) async {
