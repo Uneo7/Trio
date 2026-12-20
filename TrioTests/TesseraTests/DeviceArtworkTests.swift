@@ -8,13 +8,15 @@ import UIKit
 @Suite("Device artwork") struct DeviceArtworkTests {
     /// One red pixel.
     private var png: Data {
-        get throws {
-            let image = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).image { context in
-                UIColor.red.setFill()
-                context.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
-            }
-            return try #require(image.pngData())
+        // Scale 1, or the renderer follows the screen and a one-point image
+        // comes back three points wide.
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1), format: format).image { context in
+            UIColor.red.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
         }
+        return image.pngData() ?? Data()
     }
 
     private var pdf: Data {

@@ -928,22 +928,20 @@ final class BaseTherapyProfileManager: TherapyProfileManager, Injectable, @unche
 
     /// Pump managers take commands on the main thread.
     @MainActor private func syncPumpBasalSchedule(_ entries: [BasalProfileEntry]) async throws {
-        guard let pump = deviceDataManager.pumpManager else {
-            warning(.settings, "Basal schedule not sent, no pump connected")
-            throw TherapyProfileError.noPump
-        }
-        let items = entries.map {
-            RepeatingScheduleValue(startTime: TimeInterval($0.minutes * 60), value: pump.scheduleValue(for: $0.rate))
-        }
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            pump.syncBasalRateSchedule(items: items) { result in
-                switch result {
-                case .success:
-                    continuation.resume()
-                case let .failure(error):
-                    continuation.resume(throwing: error)
-                }
+        let items = entries.map { (startOffset: TimeInterval($0.minutes * 60), rate: $0.rate) }
+        switch await apsManager.syncBasalSchedule(items) {
+        case .enacted:
+            return
+        case let .refused(error):
+            if case DosingError.noPump = error {
+                warning(.settings, "Basal schedule not sent, no pump connected")
+                throw TherapyProfileError.noPump
             }
+            throw error
+        case let .failed(error):
+            throw error
+        case .uncertain:
+            throw DosingError.uncertainDelivery
         }
     }
 

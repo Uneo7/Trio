@@ -48,18 +48,24 @@ final class ServiceAssembly: Assembly {
         // The TesseraKit device path. It shares Core Data with the LoopKit path, and nothing else.
         container.register(TesseraPumpEventStore.self) { r in
             let settings = r.resolve(SettingsManager.self)
-            return TesseraPumpEventStore(insulinSnapshot: { [weak settings] in
-                guard let settings else { return TesseraInsulinSnapshot() }
-                let preferences = settings.preferences
-                return TesseraInsulinSnapshot(
-                    actionDuration: settings.pumpSettings.insulinActionCurve,
-                    peakTime: IobCalculation.lookupPeak(
+            return TesseraPumpEventStore(
+                insulinSnapshot: { [weak settings] in
+                    guard let settings else { return TesseraInsulinSnapshot() }
+                    let preferences = settings.preferences
+                    return TesseraInsulinSnapshot(
                         curve: preferences.curve,
-                        useCustomPeakTime: preferences.useCustomPeakTime,
-                        insulinPeakTime: preferences.insulinPeakTime
-                    ).map { Decimal($0) }
-                )
-            })
+                        actionDuration: settings.pumpSettings.insulinActionCurve,
+                        peakTime: IobCalculation.lookupPeak(
+                            curve: preferences.curve,
+                            useCustomPeakTime: preferences.useCustomPeakTime,
+                            insulinPeakTime: preferences.insulinPeakTime
+                        ).map { Decimal($0) }
+                    )
+                },
+                onStatus: { report in
+                    r.resolve(DeviceDataManager.self)?.receive(report)
+                }
+            )
         }.inObjectScope(.container)
         container.register(TesseraGlucoseStore.self) { _ in TesseraGlucoseStore() }
             .inObjectScope(.container)
@@ -72,10 +78,19 @@ final class ServiceAssembly: Assembly {
             return TesseraPumpService(
                 eventStore: r.resolve(TesseraPumpEventStore.self)!,
                 deviceState: r.resolve(TesseraDeviceStateStore.self)!,
-                loop: TesseraLoopTrigger(onGlucose: { _ in
-                    r.resolve(DeviceDataManager.self)?.recommendsLoop.send()
-                }),
-                alerts: TesseraAlertRelay()
+                loop: TesseraLoopTrigger(
+                    onGlucose: { _ in
+                        r.resolve(DeviceDataManager.self)?.recommendsLoop.send()
+                    },
+                    onPumpData: {
+                        r.resolve(DeviceDataManager.self)?.recommendsLoop.send()
+                    }
+                ),
+                alerts: TesseraAlertPresenter(alerts: { r.resolve(TrioAlertManager.self) }),
+                limits: {
+                    guard let settings = r.resolve(SettingsManager.self)?.pumpSettings else { return nil }
+                    return (maxBolus: settings.maxBolus, maxBasal: settings.maxBasal)
+                }
             )
         }.inObjectScope(.container)
     }

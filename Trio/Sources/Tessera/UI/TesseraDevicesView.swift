@@ -8,6 +8,8 @@ struct TesseraDevicesView: View {
     @State private var model: DeviceSettingsModel?
     @State private var offered: [DeviceDescriptor] = []
     @State private var setup: DeviceSetupModel?
+    @State private var hasNoSetup = false
+    @State private var artwork: [String: DeviceArtwork] = [:]
 
     var body: some View {
         Group {
@@ -17,8 +19,15 @@ struct TesseraDevicesView: View {
                 List {
                     Section {
                         ForEach(offered, id: \.identifier) { descriptor in
-                            Button(descriptor.displayName) {
+                            Button {
                                 Task { await startSetup(descriptor) }
+                            } label: {
+                                HStack(spacing: 12) {
+                                    if let artwork = artwork[descriptor.identifier] {
+                                        DeviceArtworkView(artwork: artwork, height: 44)
+                                    }
+                                    Text(descriptor.displayName)
+                                }
                             }
                         }
                     } header: {
@@ -26,6 +35,11 @@ struct TesseraDevicesView: View {
                     } footer: {
                         if offered.isEmpty {
                             Text("No device runs on Tessera yet.")
+                        } else if hasNoSetup {
+                            Text(
+                                "This build has no setup for this device.",
+                                comment: "Shown when a device in the list declares no setup steps"
+                            )
                         }
                     }
                 }
@@ -47,20 +61,39 @@ struct TesseraDevicesView: View {
     private func load() async {
         guard let service else { return }
         offered = service.offeredPumps
+        for descriptor in offered where artwork[descriptor.identifier] == nil {
+            artwork[descriptor.identifier] = await service.artwork(for: descriptor.identifier)
+        }
         guard model == nil, let device = await service.settings else { return }
-        model = DeviceSettingsModel(device: device)
+        var attached: DeviceArtwork?
+        if let identifier = await service.descriptor?.identifier {
+            attached = await service.artwork(for: identifier)
+        }
+        model = DeviceSettingsModel(device: device, artwork: attached)
     }
 
     /// The driver is attached only when its own flow says the setup is done.
+    ///
+    /// A device with no first step has no setup in this build. The app says
+    /// so and attaches nothing: a flow that is complete at the first step
+    /// would attach a pump that nobody paired.
     private func startSetup(_ descriptor: DeviceDescriptor) async {
         guard let service,
               let driver = try? await service.makePumpForSetup(identifier: descriptor.identifier),
-              let device = driver as? any DeviceSetup
-        else { return }
-        setup = DeviceSetupModel(device: device) {
-            await service.attach(driver)
-            setup = nil
-            await load()
+              let device = driver as? any DeviceSetup,
+              let model = await DeviceSetupModel.forDevice(device, onComplete: {
+                  await service.attach(driver)
+                  // The loop reads its path once. Without this it finds the
+                  // new pump only on the next tick, command or launch.
+                  await resolver.resolve(APSManager.self)?.refreshPumpPath()
+                  setup = nil
+                  await load()
+              })
+        else {
+            hasNoSetup = true
+            return
         }
+        hasNoSetup = false
+        setup = model
     }
 }

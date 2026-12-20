@@ -21,16 +21,3 @@ final class TesseraLoopTrigger: LoopTriggering {
         onPumpData()
     }
 }
-
-/// The driver reports the fault. The app decides how loud the alert is.
-final class TesseraAlertRelay: DeviceAlertPresenting {
-    private let onEvent: @Sendable(DeviceAlertEvent) -> Void
-
-    init(onEvent: @escaping @Sendable(DeviceAlertEvent) -> Void = { _ in }) {
-        self.onEvent = onEvent
-    }
-
-    func handle(_ event: DeviceAlertEvent) async {
-        onEvent(event)
-    }
-}

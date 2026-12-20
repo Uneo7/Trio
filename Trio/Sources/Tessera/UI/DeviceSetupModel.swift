@@ -32,6 +32,19 @@ import TesseraKit
         self.onComplete = onComplete
     }
 
+    /// Nil when the device has no setup in this build.
+    ///
+    /// A device that answers with no first step is complete before it
+    /// starts, and a flow that completes attaches the device. The app shows
+    /// no flow for a device nobody can set up.
+    static func forDevice(
+        _ device: any DeviceSetup,
+        onComplete: @escaping @MainActor() async -> Void = {}
+    ) async -> DeviceSetupModel? {
+        guard await device.setupStep() != nil else { return nil }
+        return DeviceSetupModel(device: device, onComplete: onComplete)
+    }
+
     var step: SetupStep? {
         if case let .step(step) = phase { return step }
         return nil

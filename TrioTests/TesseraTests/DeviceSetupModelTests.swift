@@ -197,4 +197,20 @@ private let confirmedAction = SettingsPage.Action(
         #expect(model.linkSchemes.isEmpty)
         #expect(await device.links.isEmpty)
     }
+
+    @Test("A device with no first step gets no flow") func testNoSetupInThisBuild() async {
+        let device = ScriptedSetup(steps: [nil])
+
+        let model = await DeviceSetupModel.forDevice(device)
+
+        #expect(model == nil)
+    }
+
+    @Test("A device with a first step gets a flow") func testSetupInThisBuild() async {
+        let device = ScriptedSetup(steps: [step("one")])
+
+        let model = await DeviceSetupModel.forDevice(device)
+
+        #expect(model != nil)
+    }
 }

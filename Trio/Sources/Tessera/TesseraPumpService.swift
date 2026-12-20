@@ -9,6 +9,7 @@ actor TesseraPumpService {
     private let loop: any LoopTriggering
     private let alerts: any DeviceAlertPresenting
     private let diagnostics: PumpCoordinator.Diagnostics
+    private let limits: @Sendable () -> (maxBolus: Decimal, maxBasal: Decimal)?
 
     private(set) var coordinator: PumpCoordinator?
     private var currentDriver: (any PumpDriver)?
@@ -22,7 +23,8 @@ actor TesseraPumpService {
         alerts: any DeviceAlertPresenting,
         diagnostics: @escaping PumpCoordinator.Diagnostics = { entry in
             debug(.pump, "tessera: \(entry.message)")
-        }
+        },
+        limits: @escaping @Sendable () -> (maxBolus: Decimal, maxBasal: Decimal)? = { nil }
     ) {
         self.registry = registry
         self.eventStore = eventStore
@@ -30,6 +32,7 @@ actor TesseraPumpService {
         self.loop = loop
         self.alerts = alerts
         self.diagnostics = diagnostics
+        self.limits = limits
     }
 
     var settings: (any DeviceSettings)? { currentDriver as? any DeviceSettings }
@@ -115,7 +118,23 @@ actor TesseraPumpService {
         self.coordinator = coordinator
         await coordinator.start()
         watch(coordinator)
+        await syncLimits(to: coordinator)
         return coordinator
+    }
+
+    /// A pump holding limits from an earlier setting refuses a dose the
+    /// algorithm is right to ask for, so the user's own limits go out on
+    /// every attach and whenever they change.
+    func syncLimits(to coordinator: PumpCoordinator? = nil) async {
+        guard let coordinator = coordinator ?? self.coordinator, let settings = limits() else { return }
+        guard let bolus = TesseraInsulinUnits.amount(settings.maxBolus),
+              let basal = TesseraInsulinUnits.rate(settings.maxBasal) else { return }
+        switch await coordinator.syncDeliveryLimits(DeliveryLimits(maximumBolus: bolus, maximumBasalRate: basal)) {
+        case .completed, .approximated:
+            break
+        case let other:
+            diagnostics(DeviceLogEntry(.warning, "the pump did not take the delivery limits: \(other)"))
+        }
     }
 
     /// A driver can ask for its own removal. The request arrives on the event stream.
