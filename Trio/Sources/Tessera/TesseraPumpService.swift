@@ -41,6 +41,12 @@ actor TesseraPumpService {
     /// The pumps this build can set up.
     nonisolated var offeredPumps: [DeviceDescriptor] { registry.pumpDescriptors }
 
+    /// The picture of a device the registry holds. The caller passes an
+    /// identifier it already has, so no screen names a pump.
+    nonisolated func artwork(for identifier: String) async -> DeviceArtwork? {
+        await registry.artwork(for: identifier)
+    }
+
     /// A driver with no stored state, for a setup flow to walk. It is not
     /// attached: an unfinished setup must leave the app's pump as it was.
     func makePumpForSetup(identifier: String) async throws -> (any PumpDriver)? {

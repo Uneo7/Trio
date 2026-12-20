@@ -1,6 +1,7 @@
 import Foundation
 import TesseraKit
 import TesseraTrio
+import YpsoTessera
 
 enum TesseraDeviceRegistry {
     static func make() -> DeviceRegistry {
@@ -16,7 +17,7 @@ enum TesseraDeviceRegistry {
     }
 
     static func register(into registry: inout DeviceRegistry) {
-        registry.registerOpenSourceAidPump(log: { message in
+        registry.registerPumpKits(log: { message in
             TesseraPumpService.log(DeviceLogEntry(.debug, message))
         })
     }

@@ -7,7 +7,7 @@ struct DeviceSettingsPageView: View {
     let model: DeviceSettingsModel
 
     var body: some View {
-        DevicePageList(model: model)
+        DevicePageList(model: model, artwork: model.artwork)
             .navigationTitle(model.page.title ?? "")
             .task { await model.load() }
     }
@@ -17,9 +17,17 @@ struct DeviceSettingsPageView: View {
 /// setup step both draw through this.
 struct DevicePageList: View {
     let model: any DevicePageDriving
+    var artwork: DeviceArtwork?
 
     var body: some View {
         List {
+            if let artwork {
+                Section {
+                    DeviceArtworkView(artwork: artwork)
+                        .frame(maxWidth: .infinity)
+                        .listRowBackground(Color.clear)
+                }
+            }
             ForEach(model.page.sections) { section in
                 Section {
                     ForEach(section.rows) { row in

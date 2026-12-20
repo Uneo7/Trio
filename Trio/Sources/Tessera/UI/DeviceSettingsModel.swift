@@ -38,10 +38,13 @@ import TesseraKit
     private(set) var note: String?
     private(set) var runningID: String?
 
+    let artwork: DeviceArtwork?
+
     private let device: any DeviceSettings
 
-    init(device: any DeviceSettings) {
+    init(device: any DeviceSettings, artwork: DeviceArtwork? = nil) {
         self.device = device
+        self.artwork = artwork
     }
 
     func load() async {
