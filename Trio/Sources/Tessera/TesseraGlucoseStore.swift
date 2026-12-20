@@ -9,12 +9,12 @@ final class TesseraGlucoseStore: GlucoseStoring {
     static let minimumGlucose = 39
     static let dedupeWindow: TimeInterval = 1
 
-    private let makeContext: @Sendable () -> NSManagedObjectContext
-    private let didChange: @Sendable () -> Void
+    private let makeContext: @Sendable() -> NSManagedObjectContext
+    private let didChange: @Sendable() -> Void
 
     init(
-        makeContext: @escaping @Sendable () -> NSManagedObjectContext = { CoreDataStack.shared.newTaskContext() },
-        didChange: @escaping @Sendable () -> Void = {}
+        makeContext: @escaping @Sendable() -> NSManagedObjectContext = { CoreDataStack.shared.newTaskContext() },
+        didChange: @escaping @Sendable() -> Void = {}
     ) {
         self.makeContext = makeContext
         self.didChange = didChange

@@ -1,5 +1,3 @@
-import AdapterTrio
-import AdapterTrioUI
 import BackgroundTasks
 import CoreData
 import Foundation
@@ -38,9 +36,6 @@ extension Foundation.Notification.Name {
     let initState = InitState()
 
     @State private var appState = AppState()
-    /// The pump hand-over drawer, raised by a link over whatever
-    /// is showing. It opens no screen of its own.
-    @State private var pumpHandover: ((AnyView) -> AnyView)?
     @StateObject private var icons = Icons()
     @State private var developmentBranchAlerter = DevelopmentBranchAlerter.shared
     @State private var showLoadingView = true
@@ -137,7 +132,6 @@ extension Foundation.Notification.Name {
     }
 
     init() {
-        TrioPumpKits.register()
         TrioLogger.install(AppLogStore.shared)
         FileProtectionFixer.fixFlagFileProtectionForPropertyPersistentFlags() // TODO: ‼️ REMOVE ME BEFORE PUBLIC BETA / RELEASE
 
@@ -383,9 +377,6 @@ extension Foundation.Notification.Name {
                         .environment(\.managedObjectContext, coreDataStack.persistentContainer.viewContext)
                         .environment(appState)
                         .environmentObject(icons)
-                        // The hand-over is one drawer over whatever is showing;
-                        // it opens no screen of its own.
-                        .modifier(PumpLinkHandoverModifier(wrap: pumpHandover))
                         .onOpenURL(perform: handleURL)
                 }
             }
@@ -561,53 +552,9 @@ extension Foundation.Notification.Name {
     }
 
     private func handleURL(_ url: URL) {
-        // A pairing or a pump key arriving from outside the app — a
-        // a pairing or a server-key link — is recognised
-        // by the app's one intake, which holds it in memory, never renders it
-        // and shares a single `OneShotLinks` with the pump driver's own setup
-        // environment (see `TrioPumpSetupEnvironmentFactory`). Whichever path
-        // finally spends the link burns it there, once.
-        //
-        // The screens that spend it are the driver's now, inside the setup
-        // flow `setupViewController` presents — Trio no longer has an import
-        // screen of its own. That flow registers `.onOpenURL` itself, so when
-        // it is on screen it takes the link directly; the two handlers are
-        // independent registrations, and whichever spends it first burns it,
-        // which makes the other a refusal rather than a second import.
-        //
-        // So this only has to get the user to the pump screen when the flow is
-        // not already up. Re-sending the modal while it *is* up would tear down
-        // and re-present the very flow about to receive the URL.
-        //
-        // The pump screen then opens that driver's flow itself — see
-        // `PumpConfig.StateModel.openFlowForWaitingLink()` — rather than
-        // the device picker, and the flow claims the held link from the intake
-        // as it appears. A link that arrived before any of those screens
-        // existed therefore lands on the step that spends it instead of on an
-        // offer to add a pump the user already has.
-        if let intake = resolver.resolve(PumpSessionIntake.self), intake.offer(url) {
-            if intake.waitingLink.value == .serverKey, let claimed = intake.claimWaitingLink() {
-                if let make = PumpLinkRouting.makeHandover {
-                    var configured = resolver.resolve(APSManager.self)
-                    Task { @MainActor in
-                        // The link can arrive before the app has any pump at
-                        // all; a successful pairing is what makes this one
-                        // Trio's.
-                        pumpHandover = make(claimed, configured?.pumpManager) { paired in
-                            if configured?.pumpManager !== paired {
-                                configured?.pumpManager = paired as? PumpManagerUI
-                            }
-                        }
-                    }
-                    return
-                }
-            }
-            let router = resolver.resolve(Router.self)
-            if router?.mainModalScreen.value != .pumpConfigDirect {
-                router?.mainModalScreen.send(.pumpConfigDirect)
-            }
-            return
-        }
+        // A device's own setup decides what the link is. The app holds it
+        // until that flow exists, and never reads it.
+        if TesseraLinkInbox.shared.offer(url) { return }
 
         let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
 

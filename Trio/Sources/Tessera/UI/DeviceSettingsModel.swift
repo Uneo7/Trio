@@ -1,9 +1,26 @@
 import Foundation
 import TesseraKit
 
+/// What a renderer needs from whatever drives a page: the settings page of a
+/// device, or one step of its setup.
+@MainActor protocol DevicePageDriving: AnyObject {
+    var page: SettingsPage { get }
+    var pending: DeviceSettingsModel.Pending? { get }
+    var note: String? { get }
+    var runningID: String? { get }
+
+    func choose(_ choice: SettingsPage.Choice, value: String) async
+    func run(_ action: SettingsPage.Action) async
+    func setToggle(id: String, isOn: Bool) async
+    func enter(id: String, value: String) async
+    func confirm() async
+    func cancel()
+    func dismissNote()
+}
+
 /// Walks a `SettingsPage` for any device. It holds no device type and no
 /// pump word, so a sensor uses it unchanged.
-@MainActor @Observable final class DeviceSettingsModel {
+@MainActor @Observable final class DeviceSettingsModel: DevicePageDriving {
     struct Pending: Equatable {
         let change: SettingsChange
         let confirmation: SettingsPage.Confirmation

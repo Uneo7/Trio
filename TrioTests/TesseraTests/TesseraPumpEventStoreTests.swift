@@ -85,8 +85,7 @@ import Testing
         }
     }
 
-    @Test("A bolus becomes one row with its programmed and delivered amounts")
-    func bolusInserted() async throws {
+    @Test("A bolus becomes one row with its programmed and delivered amounts") func bolusInserted() async throws {
         let start = Date().addingTimeInterval(-60)
         let result = try await store.reconcile([
             DoseEvent(
@@ -109,8 +108,7 @@ import Testing
         #expect(stored.isProgrammedByPumpUI == false)
     }
 
-    @Test("A bolus still running stands at what was asked for, then closes at what went in")
-    func bolusClosesInPlace() async throws {
+    @Test("A bolus still running stands at what was asked for, then closes at what went in") func bolusClosesInPlace() async throws {
         let start = Date().addingTimeInterval(-120)
         _ = try await store.reconcile([
             DoseEvent(
@@ -143,8 +141,7 @@ import Testing
         #expect(stored.programmedAmount == 3 as NSDecimalNumber)
     }
 
-    @Test("A settled row never changes, however often the pump reports it")
-    func settledRowIsFinal() async throws {
+    @Test("A settled row never changes, however often the pump reports it") func settledRowIsFinal() async throws {
         let start = Date().addingTimeInterval(-300)
         _ = try await store.reconcile([
             DoseEvent(
@@ -167,13 +164,12 @@ import Testing
         #expect(stored.amount == 1 as NSDecimalNumber)
     }
 
-    @Test("A temp basal is closed under its own identity, keeping the insulin it delivered")
-    func tempBasalClosesInPlace() async throws {
+    @Test("A temp basal is closed under its own identity, keeping the insulin it delivered") func tempBasalClosesInPlace() async throws {
         let start = Date().addingTimeInterval(-1800)
         _ = try await store.reconcile([
             DoseEvent(
                 syncIdentifier: "t1",
-                kind: .tempBasal(rate: .init(milliunitsPerHour: 1200)),
+                kind: .tempBasal(rate: .init(milliunitsPerHour: 1200), delivered: nil),
                 startDate: start,
                 duration: 1800,
                 isMutable: true,
@@ -189,7 +185,7 @@ import Testing
         let result = try await store.reconcile([
             DoseEvent(
                 syncIdentifier: "t1",
-                kind: .tempBasal(rate: .init(milliunitsPerHour: 1200)),
+                kind: .tempBasal(rate: .init(milliunitsPerHour: 1200), delivered: nil),
                 startDate: start,
                 duration: 600,
                 isMutable: false,
@@ -208,8 +204,7 @@ import Testing
         #expect(stored.isScheduledBasal == false)
     }
 
-    @Test("A scheduled basal is stored open-ended")
-    func scheduledBasalIsOpenEnded() async throws {
+    @Test("A scheduled basal is stored open-ended") func scheduledBasalIsOpenEnded() async throws {
         let start = Date().addingTimeInterval(-900)
         _ = try await store.reconcile([
             DoseEvent(
@@ -228,13 +223,12 @@ import Testing
         #expect(stored.deliveredUnits == nil)
     }
 
-    @Test("A temp basal with no reported end is stored open-ended, not as a zero span")
-    func tempBasalWithoutEnd() async throws {
+    @Test("A temp basal with no reported end is stored open-ended, not as a zero span") func tempBasalWithoutEnd() async throws {
         let start = Date().addingTimeInterval(-600)
         _ = try await store.reconcile([
             DoseEvent(
                 syncIdentifier: "t2",
-                kind: .tempBasal(rate: .init(milliunitsPerHour: 500)),
+                kind: .tempBasal(rate: .init(milliunitsPerHour: 500), delivered: nil),
                 startDate: start,
                 duration: nil,
                 isMutable: true
@@ -247,8 +241,7 @@ import Testing
         #expect(stored.isScheduledBasal == false)
     }
 
-    @Test("An extended bolus over a span is stored as the span it delivers over")
-    func extendedBolusWithSpan() async throws {
+    @Test("An extended bolus over a span is stored as the span it delivers over") func extendedBolusWithSpan() async throws {
         let start = Date().addingTimeInterval(-3600)
         _ = try await store.reconcile([
             DoseEvent(
@@ -266,8 +259,7 @@ import Testing
         #expect(stored.hasBolus == false)
     }
 
-    @Test("An extended bolus with no span is a bolus")
-    func extendedBolusWithoutSpan() async throws {
+    @Test("An extended bolus with no span is a bolus") func extendedBolusWithoutSpan() async throws {
         _ = try await store.reconcile([
             DoseEvent(
                 syncIdentifier: "e2",
@@ -281,15 +273,14 @@ import Testing
         #expect(stored.amount == 0.5 as NSDecimalNumber)
     }
 
-    @Test("Suspend, resume, rewind, prime and a replacement each get their own row")
-    func otherKinds() async throws {
+    @Test("Suspend, resume, rewind, prime and a replacement each get their own row") func otherKinds() async throws {
         let start = Date().addingTimeInterval(-600)
         let kinds: [(String, DoseEvent.Kind, PumpEventStored.EventType)] = [
             ("k1", .suspend, .pumpSuspend),
             ("k2", .resume, .pumpResume),
             ("k3", .rewind, .rewind),
             ("k4", .prime, .prime),
-            ("k5", .replacement, .siteChange)
+            ("k5", .replacement(.cannula), .siteChange)
         ]
         let doses = kinds.map { DoseEvent(syncIdentifier: $0.0, kind: $0.1, startDate: start) }
         let result = try await store.reconcile(doses, withdrawn: [])
@@ -303,8 +294,7 @@ import Testing
         }
     }
 
-    @Test("A withdrawn record is deleted, and an uploaded one is named for deletion upstream")
-    func withdrawal() async throws {
+    @Test("A withdrawn record is deleted, and an uploaded one is named for deletion upstream") func withdrawal() async throws {
         let start = Date().addingTimeInterval(-600)
         _ = try await store.reconcile([
             DoseEvent(syncIdentifier: "w1", kind: .suspend, startDate: start),
@@ -326,8 +316,7 @@ import Testing
         #expect(try await rows().isEmpty)
     }
 
-    @Test("A changed value on an uploaded row sends it to Nightscout again")
-    func uploadFlagResets() async throws {
+    @Test("A changed value on an uploaded row sends it to Nightscout again") func uploadFlagResets() async throws {
         let start = Date().addingTimeInterval(-600)
         _ = try await store.reconcile([
             DoseEvent(
@@ -359,8 +348,7 @@ import Testing
         #expect(stored.isUploadedToNS == false)
     }
 
-    @Test("An empty identifier gets one of its own instead of a shared identity")
-    func emptyIdentifier() async throws {
+    @Test("An empty identifier gets one of its own instead of a shared identity") func emptyIdentifier() async throws {
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         let dose = DoseEvent(
             syncIdentifier: "",
@@ -381,8 +369,7 @@ import Testing
         #expect(try await rows().count == 2)
     }
 
-    @Test("The stored-through date ignores a record that may still change")
-    func latestEventDate() async throws {
+    @Test("The stored-through date ignores a record that may still change") func latestEventDate() async throws {
         let settled = Date().addingTimeInterval(-3600)
         let mutable = Date().addingTimeInterval(-60)
         _ = try await store.reconcile([
@@ -399,15 +386,13 @@ import Testing
         #expect(abs(latest.timeIntervalSince(settled)) < 1)
     }
 
-    @Test("Nothing to reconcile touches nothing")
-    func emptyBatch() async throws {
+    @Test("Nothing to reconcile touches nothing") func emptyBatch() async throws {
         let result = try await store.reconcile([], withdrawn: [])
         #expect(result == DoseReconciliation())
         #expect(try await rows().isEmpty)
     }
 
-    @Test("A pump status is stored once per change of delivery state")
-    func pumpStatus() async throws {
+    @Test("A pump status is stored once per change of delivery state") func pumpStatus() async throws {
         await store.record(TesseraKit.PumpStatus(mode: .running))
         await store.record(TesseraKit.PumpStatus(mode: .running, reservoir: .init(milliunits: 50000)))
         await store.record(TesseraKit.PumpStatus(mode: .suspended))
@@ -421,8 +406,7 @@ import Testing
         #expect(states == ["active", "suspended"])
     }
 
-    @Test("Every pump mode maps to a delivery state")
-    func deliveryStates() {
+    @Test("Every pump mode maps to a delivery state") func deliveryStates() {
         #expect(TesseraPumpEventStore.deliveryState(of: .init(mode: .running)) == .active)
         #expect(TesseraPumpEventStore.deliveryState(of: .init(mode: .suspended)) == .suspended)
         #expect(TesseraPumpEventStore.deliveryState(of: .init(mode: .off)) == .inactive)

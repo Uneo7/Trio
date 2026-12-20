@@ -67,23 +67,20 @@ private func page(_ rows: [SettingsPage.Row]) -> SettingsPage {
     SettingsPage(title: "YpsoPump", sections: [SettingsPage.Section(id: "settings", rows: rows)])
 }
 
-@Suite("What one touch on a row leads to")
-struct DeviceSettingsIntentTests {
-    @Test("A choice with no confirmation goes straight to the device")
-    func plainChoice() {
+@MainActor
+@Suite("What one touch on a row leads to") struct DeviceSettingsIntentTests {
+    @Test("A choice with no confirmation goes straight to the device") func plainChoice() {
         #expect(
             DeviceSettingsModel.intent(choosing: "1", in: plainSpeed)
                 == .send(.choose(id: "ypso.bolusSpeed", value: "1"))
         )
     }
 
-    @Test("The value already selected changes nothing")
-    func sameValue() {
+    @Test("The value already selected changes nothing") func sameValue() {
         #expect(DeviceSettingsModel.intent(choosing: "0", in: plainSpeed) == .ignore)
     }
 
-    @Test("A row that is off changes nothing")
-    func unavailable() {
+    @Test("A row that is off changes nothing") func unavailable() {
         var off = plainSpeed
         off.availability = .off(reason: "The pump is not connected.")
         #expect(DeviceSettingsModel.intent(choosing: "1", in: off) == .ignore)
@@ -93,8 +90,7 @@ struct DeviceSettingsIntentTests {
         #expect(DeviceSettingsModel.intent(running: action) == .ignore)
     }
 
-    @Test("An option that carries a confirmation asks first")
-    func confirmedChoice() {
+    @Test("An option that carries a confirmation asks first") func confirmedChoice() {
         let intent = DeviceSettingsModel.intent(choosing: "native", in: confirmedMode)
         guard case let .ask(pending) = intent else {
             Issue.record("the renderer did not ask")
@@ -108,8 +104,7 @@ struct DeviceSettingsIntentTests {
         )
     }
 
-    @Test("A destructive action asks first")
-    func confirmedAction() {
+    @Test("A destructive action asks first") func confirmedAction() {
         guard case let .ask(pending) = DeviceSettingsModel.intent(running: removeDevice) else {
             Issue.record("the renderer did not ask")
             return
@@ -118,8 +113,7 @@ struct DeviceSettingsIntentTests {
         #expect(pending.confirmation.isDestructive)
     }
 
-    @Test("An action already running is not started again")
-    func runningAction() {
+    @Test("An action already running is not started again") func runningAction() {
         var running = SettingsPage.Action(id: "refreshNow", title: "Read the device now")
         running.isRunning = true
         #expect(DeviceSettingsModel.intent(running: running) == .ignore)
@@ -127,10 +121,8 @@ struct DeviceSettingsIntentTests {
 }
 
 @MainActor
-@Suite("The renderer and the device")
-struct DeviceSettingsModelTests {
-    @Test("The model reads the page from the device")
-    func load() async {
+@Suite("The renderer and the device") struct DeviceSettingsModelTests {
+    @Test("The model reads the page from the device") func load() async {
         let model = DeviceSettingsModel(device: ScriptedDevice(pages: [page([.choice(plainSpeed)])]))
         #expect(model.page.sections.isEmpty)
         await model.load()
@@ -138,8 +130,7 @@ struct DeviceSettingsModelTests {
         #expect(model.page.sections[0].rows.count == 1)
     }
 
-    @Test("A plain choice reaches the device and the page is read again")
-    func sendsChange() async {
+    @Test("A plain choice reaches the device and the page is read again") func sendsChange() async {
         let device = ScriptedDevice(pages: [
             page([.choice(plainSpeed)]),
             page([.info(id: "after", title: "After", value: "yes")])
@@ -152,8 +143,7 @@ struct DeviceSettingsModelTests {
         #expect(model.runningID == nil)
     }
 
-    @Test("A confirmation holds the change until the person confirms it")
-    func waitsForConfirmation() async {
+    @Test("A confirmation holds the change until the person confirms it") func waitsForConfirmation() async {
         let device = ScriptedDevice(pages: [page([.action(removeDevice)])])
         let model = DeviceSettingsModel(device: device)
         await model.load()
@@ -167,8 +157,7 @@ struct DeviceSettingsModelTests {
         #expect(await device.changes == [.run(id: "removeDevice")])
     }
 
-    @Test("A cancel sends nothing")
-    func cancel() async {
+    @Test("A cancel sends nothing") func cancel() async {
         let device = ScriptedDevice(pages: [page([.action(removeDevice)])])
         let model = DeviceSettingsModel(device: device)
         await model.load()
@@ -181,8 +170,7 @@ struct DeviceSettingsModelTests {
         #expect(await device.changes.isEmpty)
     }
 
-    @Test("A refusal is shown in the words the driver used")
-    func refusal() async {
+    @Test("A refusal is shown in the words the driver used") func refusal() async {
         let device = ScriptedDevice(
             pages: [page([.choice(plainSpeed)])],
             outcome: .refused(reason: "The pump is not connected.")
@@ -195,8 +183,7 @@ struct DeviceSettingsModelTests {
         #expect(model.note == nil)
     }
 
-    @Test("A note from an action is shown")
-    func note() async {
+    @Test("A note from an action is shown") func note() async {
         let device = ScriptedDevice(
             pages: [page([.action(SettingsPage.Action(id: "ypso.syncLog", title: "Sync pump log"))])],
             outcome: .applied(note: "Read 42 records.")
@@ -207,8 +194,7 @@ struct DeviceSettingsModelTests {
         #expect(model.note == "Read 42 records.")
     }
 
-    @Test("A toggle and a field reach the device")
-    func toggleAndField() async {
+    @Test("A toggle and a field reach the device") func toggleAndField() async {
         let device = ScriptedDevice(pages: [page([])])
         let model = DeviceSettingsModel(device: device)
         await model.setToggle(id: "beep", isOn: true)

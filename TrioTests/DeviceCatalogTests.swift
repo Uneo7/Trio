@@ -41,7 +41,6 @@ import UIKit
             "MedtrumPumpManager": "Medtrum",
             "DanaKitPumpManager": "Dana",
             "TandemPumpManager": "TandemPumpManager",
-            "TrioPumpManager": "OpenSourceAidPump",
             "MockPumpManager": "MockPumpManager"
         ]
         for entry in DeviceCatalog.pumps {

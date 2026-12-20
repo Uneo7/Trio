@@ -1,11 +1,6 @@
 // The *UI modules are imported for the CGMManagerUI/PumpManagerUI conformances they declare; without them the
 // manager types in this file are not usable as picker entries.
 import AccuChekKit
-import AdapterTrio
-// Same reason as the *UI imports above: `AdapterTrioUI` is where `TrioPumpManager`'s `PumpManagerUI`
-// conformance lives. It is a target of its own because `LoopKitUI` cannot build for macOS, which would cost
-// the adapter its ability to be tested with plain `swift test`.
-import AdapterTrioUI
 import DanaKit
 import EversenseKit
 import Foundation
@@ -55,7 +50,6 @@ enum DeviceManufacturer: CaseIterable {
     case sooil
     case syai
     case tandem
-    case ypsomed
     case otherSources
     case simulator
 
@@ -77,7 +71,6 @@ enum DeviceManufacturer: CaseIterable {
         case .sooil: return "SOOIL"
         case .syai: return "Syai"
         case .tandem: return "Tandem"
-        case .ypsomed: return "Ypsomed"
         case .otherSources: return String(localized: "Other Sources", comment: "Device picker section for data relays")
         case .simulator: return String(localized: "Simulator", comment: "Device picker section for simulated devices")
         }
@@ -485,23 +478,6 @@ extension DeviceCatalog {
             basalCapability: BasalRateCapability(supportedRates: TandemPumpManager.onboardingSupportedBasalRates),
             reportsRewindEvents: true
         ),
-        // Whether this pump can deliver is decided by the bindings' `delivery` feature at build time, not here.
-        // The adapter reads the driver's own command list and refuses a delivery command it does not carry with
-        // `TrioPumpAdapterError.notBuilt(_:)`. The sub-line below is read from that same list, so a build that
-        // cannot bolus never tells a user it can — and a build that can never tells them it cannot.
-        PumpCatalogEntry(
-            TrioPumpManager.self,
-            id: TrioPumpManager.pluginIdentifier,
-            manufacturer: .named(TrioPumpManager.kit?.manufacturerIdentifier ?? ""),
-            name: TrioPumpManager.kit?.name ?? "Pump",
-            supportedModels: [adapterPumpSubtitle],
-            icon: .packageBundle(
-                bundle: TrioPumpManager.kit?.artworkBundle ?? .main,
-                asset: TrioPumpManager.kit?.artworkAsset ?? ""
-            ),
-            basalCapability: BasalRateCapability(supportedRates: TrioPumpManager.onboardingSupportedBasalRates),
-            reportsRewindEvents: true
-        ),
         PumpCatalogEntry(
             MockPumpManager.self,
             id: "MockPumpManager",
@@ -518,20 +494,6 @@ extension DeviceCatalog {
 
 extension DeviceCatalog {
     static let cgmManagerEntries: [CGMCatalogEntry] = cgms.filter { $0.managerType != nil }
-
-    /// What the adapter's entry says it can do, taken from what was actually
-    /// compiled in rather than from a constant that can drift away from it.
-    private static var adapterPumpSubtitle: String {
-        TrioPumpManager.deliveryIsBuiltIn
-            ? String(
-                localized: "Insulin delivery",
-                comment: "Device picker sub-line for a build that can deliver insulin"
-            )
-            : String(
-                localized: "Status and history only",
-                comment: "Device picker sub-line for a build that cannot deliver insulin"
-            )
-    }
 
     static let pumpManagersByIdentifier: [String: PumpManagerUI.Type] = pumps.reduce(into: [:]) { result, entry in
         result[entry.id] = entry.manager

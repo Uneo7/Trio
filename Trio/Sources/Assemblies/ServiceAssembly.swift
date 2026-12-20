@@ -43,9 +43,6 @@ final class ServiceAssembly: Assembly {
         container.register(TelemetryAttestor.self) { r in TelemetryAttestor(resolver: r) }
             .inObjectScope(.container)
         container.register(LogExport.self) { r in LogExport(resolver: r) }
-        // One instance for the life of the app: the one-shot record of which
-        // pairing links have been seen lives inside it.
-        container.register(PumpSessionIntake.self) { r in BasePumpSessionIntake(resolver: r) }
             .inObjectScope(.container)
 
         // The TesseraKit device path. It shares Core Data with the LoopKit path, and nothing else.
@@ -69,8 +66,10 @@ final class ServiceAssembly: Assembly {
         container.register(TesseraDeviceStateStore.self) { _ in TesseraDeviceStateStore() }
             .inObjectScope(.container)
         container.register(TesseraPumpService.self) { r in
+            // Before the registry is made: a driver reads the interval as it is built.
+            TesseraDeviceRegistry.installSettingsHost()
             // This container builds the device manager. If the code resolves it here, it makes a cycle.
-            TesseraPumpService(
+            return TesseraPumpService(
                 eventStore: r.resolve(TesseraPumpEventStore.self)!,
                 deviceState: r.resolve(TesseraDeviceStateStore.self)!,
                 loop: TesseraLoopTrigger(onGlucose: { _ in

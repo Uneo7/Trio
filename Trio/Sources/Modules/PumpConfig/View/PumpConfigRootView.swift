@@ -96,7 +96,6 @@ extension PumpConfig {
             .onAppear(perform: configureView)
             .navigationBarTitleDisplayMode(.automatic)
             .navigationTitle("Insulin Pump")
-            .modifier(PumpLinkHandoverModifier(wrap: state.handover))
             .sheet(isPresented: $state.setupPump) {
                 if let pumpManager = state.provider.apsManager.pumpManager {
                     PumpSettingsView(

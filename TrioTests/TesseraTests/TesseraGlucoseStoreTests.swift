@@ -33,16 +33,14 @@ import Testing
         )
     }
 
-    @Test("New readings are stored and returned, oldest first")
-    func storesNewSamples() async throws {
+    @Test("New readings are stored and returned, oldest first") func storesNewSamples() async throws {
         let fresh = try await store.store([sample("g2", minutesAgo: 5), sample("g1", minutesAgo: 10)])
         #expect(fresh.map(\.syncIdentifier) == ["g1", "g2"])
         #expect(try await stored().count == 2)
         #expect(try await stored().first?.direction == "Flat")
     }
 
-    @Test("A reading already stored is not stored again")
-    func deduplicates() async throws {
+    @Test("A reading already stored is not stored again") func deduplicates() async throws {
         let one = sample("g1", minutesAgo: 5)
         _ = try await store.store([one])
         let again = try await store.store([one, sample("g2", minutesAgo: 1)])
@@ -50,21 +48,18 @@ import Testing
         #expect(try await stored().count == 2)
     }
 
-    @Test("A reading dated ahead of the clock is dropped")
-    func dropsFutureReadings() async throws {
+    @Test("A reading dated ahead of the clock is dropped") func dropsFutureReadings() async throws {
         let fresh = try await store.store([sample("g1", minutesAgo: -30)])
         #expect(fresh.isEmpty)
         #expect(try await stored().isEmpty)
     }
 
-    @Test("A reading below the sensor floor is raised to it")
-    func clampsLowReadings() async throws {
+    @Test("A reading below the sensor floor is raised to it") func clampsLowReadings() async throws {
         _ = try await store.store([sample("g1", minutesAgo: 5, mgdL: 12)])
         #expect(try await stored().first?.glucose == 39)
     }
 
-    @Test("A manual reading is marked as one")
-    func manualReading() async throws {
+    @Test("A manual reading is marked as one") func manualReading() async throws {
         let manual = GlucoseSample(
             syncIdentifier: "m1",
             date: Date().addingTimeInterval(-60),
@@ -76,8 +71,7 @@ import Testing
         #expect(try await stored().first?.direction == nil)
     }
 
-    @Test("The newest stored reading is the filter date")
-    func latestSampleDate() async throws {
+    @Test("The newest stored reading is the filter date") func latestSampleDate() async throws {
         #expect(await store.latestSampleDate() == nil)
         let newest = sample("g2", minutesAgo: 1)
         _ = try await store.store([sample("g1", minutesAgo: 20), newest])
@@ -85,8 +79,7 @@ import Testing
         #expect(abs(latest.timeIntervalSince(newest.date)) < 1)
     }
 
-    @Test("Every trend maps to a direction Trio knows")
-    func trendMapping() {
+    @Test("Every trend maps to a direction Trio knows") func trendMapping() {
         let expected: [GlucoseTrend: String] = [
             .risingQuickly: "DoubleUp",
             .rising: "SingleUp",
@@ -102,8 +95,7 @@ import Testing
         }
     }
 
-    @Test("An empty batch stores nothing")
-    func emptyBatch() async throws {
+    @Test("An empty batch stores nothing") func emptyBatch() async throws {
         #expect(try await store.store([]).isEmpty)
     }
 }

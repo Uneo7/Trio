@@ -18,14 +18,14 @@ struct TesseraInsulinSnapshot: Sendable {
 
 /// The Tessera path and the LoopKit path meet on `PumpEventStored` and nowhere else.
 final class TesseraPumpEventStore: PumpEventStoring {
-    private let makeContext: @Sendable () -> NSManagedObjectContext
-    private let insulinSnapshot: @Sendable () -> TesseraInsulinSnapshot
-    private let didChange: @Sendable () -> Void
+    private let makeContext: @Sendable() -> NSManagedObjectContext
+    private let insulinSnapshot: @Sendable() -> TesseraInsulinSnapshot
+    private let didChange: @Sendable() -> Void
 
     init(
-        makeContext: @escaping @Sendable () -> NSManagedObjectContext = { CoreDataStack.shared.newTaskContext() },
-        insulinSnapshot: @escaping @Sendable () -> TesseraInsulinSnapshot = { TesseraInsulinSnapshot() },
-        didChange: @escaping @Sendable () -> Void = {}
+        makeContext: @escaping @Sendable() -> NSManagedObjectContext = { CoreDataStack.shared.newTaskContext() },
+        insulinSnapshot: @escaping @Sendable() -> TesseraInsulinSnapshot = { TesseraInsulinSnapshot() },
+        didChange: @escaping @Sendable() -> Void = {}
     ) {
         self.makeContext = makeContext
         self.insulinSnapshot = insulinSnapshot
@@ -133,8 +133,8 @@ final class TesseraPumpEventStore: PumpEventStoring {
             return .bolus
         case .extendedBolus:
             return .bolus
-        case .tempBasal,
-             .scheduledBasal:
+        case .scheduledBasal,
+             .tempBasal:
             return .tempBasal
         case .suspend:
             return .pumpSuspend
@@ -144,8 +144,16 @@ final class TesseraPumpEventStore: PumpEventStoring {
             return .rewind
         case .prime:
             return .prime
-        case .replacement:
-            return .siteChange
+        case let .replacement(part):
+            switch part {
+            case .reservoir: return .nsInsulinChange
+            case .battery: return .pumpBattery
+            case .cannula,
+                 .infusionSet,
+                 .patch: return .siteChange
+            }
+        case .alarm:
+            return .pumpAlarm
         }
     }
 
@@ -179,7 +187,7 @@ final class TesseraPumpEventStore: PumpEventStoring {
 
     private static func basalRate(of dose: DoseEvent) -> (rate: InsulinRate, isScheduled: Bool)? {
         switch dose.kind {
-        case let .tempBasal(rate):
+        case let .tempBasal(rate, _):
             return (rate, false)
         case let .scheduledBasal(rate):
             return (rate, true)
@@ -287,9 +295,12 @@ final class TesseraPumpEventStore: PumpEventStoring {
         tempBasal.endDate = span.end
         // An extended bolus reports the amount delivered. A rate does not, so the span gives it.
         let delivered: Decimal?
-        if case let .extendedBolus(_, given) = dose.kind {
+        switch dose.kind {
+        case let .extendedBolus(_, given):
             delivered = given.units
-        } else {
+        case let .tempBasal(_, given?):
+            delivered = given.units
+        default:
             delivered = deliveredUnits(rate: rate, duration: measured)
         }
         tempBasal.deliveredUnits = delivered.map { $0 as NSDecimalNumber }

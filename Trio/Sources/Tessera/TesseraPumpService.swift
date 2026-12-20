@@ -32,13 +32,35 @@ actor TesseraPumpService {
         self.diagnostics = diagnostics
     }
 
+    var settings: (any DeviceSettings)? { currentDriver as? any DeviceSettings }
+
     var descriptor: DeviceDescriptor? {
         coordinator?.descriptor
     }
 
+    /// The pumps this build can set up.
+    nonisolated var offeredPumps: [DeviceDescriptor] { registry.pumpDescriptors }
+
+    /// A driver with no stored state, for a setup flow to walk. It is not
+    /// attached: an unfinished setup must leave the app's pump as it was.
+    func makePumpForSetup(identifier: String) async throws -> (any PumpDriver)? {
+        try await registry.makePump(identifier: identifier, state: nil)
+    }
+
+    /// The driver states the level. Reading the log on a phone is how a fault
+    /// is found, so a warning must not arrive as a debug line.
+    static func log(_ entry: DeviceLogEntry) {
+        let message = "tessera: \(entry.message)"
+        switch entry.level {
+        case .debug: debug(.pump, message)
+        case .info: info(.pump, message)
+        case .error,
+             .warning: warning(.pump, message)
+        }
+    }
+
     /// Returns nil when the app stored no pump, or when no driver in this build answers to it.
-    @discardableResult
-    func restore() async throws -> PumpCoordinator? {
+    @discardableResult func restore() async throws -> PumpCoordinator? {
         guard coordinator == nil else { return coordinator }
         guard let stored = await deviceState.load(kind: .pump) else { return nil }
         guard let driver = try await registry.makePump(identifier: stored.identifier, state: stored.state) else {
@@ -48,8 +70,7 @@ actor TesseraPumpService {
         return await start(driver, persist: false)
     }
 
-    @discardableResult
-    func attach(_ driver: any PumpDriver) async -> PumpCoordinator {
+    @discardableResult func attach(_ driver: any PumpDriver) async -> PumpCoordinator {
         await stop()
         return await start(driver, persist: true)
     }

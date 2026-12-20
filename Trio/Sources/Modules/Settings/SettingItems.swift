@@ -72,6 +72,11 @@ enum SettingItems {
             searchContents: ["Smooth Glucose Value"],
             path: ["Devices", "Continuous Glucose Monitor"]
         ),
+        SettingItem(
+            title: String(localized: "Tessera", comment: "Devices menu item for the devices on the Tessera contract."),
+            view: .tessera,
+            path: ["Devices"]
+        ),
         SettingItem(title: "Smart Watch", view: .watch, path: ["Devices"]),
         SettingItem(
             title: "Apple Watch",

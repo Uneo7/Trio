@@ -11,6 +11,7 @@ enum Screen: Identifiable, Hashable {
     case tidepoolConfig
     case pumpConfig
     case pumpConfigDirect
+    case tessera
     case basalProfileEditor
     case isfEditor
     case crEditor
@@ -88,6 +89,8 @@ extension Screen {
                 displayClose: true,
                 bluetoothManager: resolver.resolve(BluetoothStateManager.self)!
             )
+        case .tessera:
+            TesseraDevicesView(resolver: resolver)
         case .basalProfileEditor:
             BasalProfileEditor.RootView(resolver: resolver)
         case .isfEditor:

@@ -1,5 +1,6 @@
 import Foundation
 import TesseraKit
+import TesseraTrio
 
 enum TesseraDeviceRegistry {
     static func make() -> DeviceRegistry {
@@ -8,6 +9,15 @@ enum TesseraDeviceRegistry {
         return registry
     }
 
-    /// A driver package registers itself here. It is empty until this build links a driver.
-    private static func register(into _: inout DeviceRegistry) {}
+    /// Call before the first `make()`. The driver reads the interval through
+    /// the registry, so a host registered later loses the stored value.
+    static func installSettingsHost(_ host: any DeviceSettingsHost = TesseraSettingsHost()) {
+        PumpSettingsRegistry.register(host: host)
+    }
+
+    static func register(into registry: inout DeviceRegistry) {
+        registry.registerOpenSourceAidPump(log: { message in
+            TesseraPumpService.log(DeviceLogEntry(.debug, message))
+        })
+    }
 }

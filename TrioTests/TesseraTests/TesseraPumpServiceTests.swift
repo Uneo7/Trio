@@ -50,24 +50,21 @@ import Testing
         defaults.removePersistentDomain(forName: suiteName)
     }
 
-    @Test("With no pump stored there is nothing to bring back")
-    func restoreWithoutStoredPump() async throws {
+    @Test("With no pump stored there is nothing to bring back") func restoreWithoutStoredPump() async throws {
         defer { cleanUp() }
         let service = makeService(FakeTesseraPumpDriver())
         #expect(try await service.restore() == nil)
         #expect(await service.coordinator == nil)
     }
 
-    @Test("A pump no driver in this build answers to is left alone")
-    func restoreWithoutDriver() async throws {
+    @Test("A pump no driver in this build answers to is left alone") func restoreWithoutDriver() async throws {
         defer { cleanUp() }
         await deviceState.save(nil, forDevice: "some.other.pump", kind: .pump)
         let service = makeService(FakeTesseraPumpDriver())
         #expect(try await service.restore() == nil)
     }
 
-    @Test("A stored pump comes back and is told what is already stored")
-    func restoreStoredPump() async throws {
+    @Test("A stored pump comes back and is told what is already stored") func restoreStoredPump() async throws {
         defer { cleanUp() }
         let driver = FakeTesseraPumpDriver()
         let settled = Date().addingTimeInterval(-3600)
@@ -84,8 +81,7 @@ import Testing
         #expect(abs(pushed.timeIntervalSince(settled)) < 1)
     }
 
-    @Test("A pump stored under a driver's old identifier still comes back")
-    func restoreLegacyIdentifier() async throws {
+    @Test("A pump stored under a driver's old identifier still comes back") func restoreLegacyIdentifier() async throws {
         defer { cleanUp() }
         let driver = FakeTesseraPumpDriver(legacyIdentifiers: ["YpsoPumpManager"])
         await deviceState.save(nil, forDevice: "YpsoPumpManager", kind: .pump)
@@ -93,8 +89,7 @@ import Testing
         #expect(try await service.restore() != nil)
     }
 
-    @Test("A pump just set up is remembered")
-    func attachPersists() async throws {
+    @Test("A pump just set up is remembered") func attachPersists() async throws {
         defer { cleanUp() }
         let driver = FakeTesseraPumpDriver()
         let service = makeService(nil)
@@ -103,8 +98,7 @@ import Testing
         await service.stop()
     }
 
-    @Test("A dose the driver publishes reaches Core Data and asks for a loop")
-    func dosesReachCoreData() async throws {
+    @Test("A dose the driver publishes reaches Core Data and asks for a loop") func dosesReachCoreData() async throws {
         defer { cleanUp() }
         let driver = FakeTesseraPumpDriver()
         let service = makeService(nil)
@@ -127,8 +121,7 @@ import Testing
         await service.stop()
     }
 
-    @Test("A bolus that closes replaces its own row instead of adding one")
-    func mutableDoseIsReplaced() async throws {
+    @Test("A bolus that closes replaces its own row instead of adding one") func mutableDoseIsReplaced() async throws {
         defer { cleanUp() }
         let driver = FakeTesseraPumpDriver()
         let service = makeService(nil)
@@ -158,8 +151,7 @@ import Testing
         await service.stop()
     }
 
-    @Test("A driver's state is saved as it changes")
-    func stateIsSaved() async throws {
+    @Test("A driver's state is saved as it changes") func stateIsSaved() async throws {
         defer { cleanUp() }
         let driver = FakeTesseraPumpDriver()
         let service = makeService(nil)
@@ -170,8 +162,7 @@ import Testing
         await service.stop()
     }
 
-    @Test("A driver's alert reaches the app's alert seam")
-    func alertsAreRelayed() async throws {
+    @Test("A driver's alert reaches the app's alert seam") func alertsAreRelayed() async throws {
         defer { cleanUp() }
         let driver = FakeTesseraPumpDriver()
         let service = makeService(nil)
@@ -192,8 +183,7 @@ import Testing
         await service.stop()
     }
 
-    @Test("Forgetting the pump releases the driver and the stored state")
-    func detachClearsEverything() async throws {
+    @Test("Forgetting the pump releases the driver and the stored state") func detachClearsEverything() async throws {
         defer { cleanUp() }
         let driver = FakeTesseraPumpDriver()
         let service = makeService(nil)
@@ -205,8 +195,7 @@ import Testing
         #expect(await service.coordinator == nil)
     }
 
-    @Test("A driver that asks to be removed is removed")
-    func driverWantsDeletion() async throws {
+    @Test("A driver that asks to be removed is removed") func driverWantsDeletion() async throws {
         defer { cleanUp() }
         let driver = FakeTesseraPumpDriver()
         let service = makeService(nil)
@@ -218,8 +207,7 @@ import Testing
         #expect(await deviceState.load(kind: .pump) == nil)
     }
 
-    @Test("A pump status reaches the status store")
-    func statusIsRecorded() async throws {
+    @Test("A pump status reaches the status store") func statusIsRecorded() async throws {
         defer { cleanUp() }
         let driver = FakeTesseraPumpDriver()
         let service = makeService(nil)
@@ -235,5 +223,29 @@ import Testing
             return states.first == "suspended"
         })
         await service.stop()
+    }
+
+    @Test("The service offers the pumps this build registers") func testOfferedPumps() async {
+        let driver = FakeTesseraPumpDriver()
+        let service = makeService(driver)
+
+        #expect(service.offeredPumps.map(\.identifier) == [driver.descriptor.identifier])
+    }
+
+    @Test("A driver made for setup is not attached") func testSetupDriverIsNotAttached() async throws {
+        let driver = FakeTesseraPumpDriver()
+        let service = makeService(driver)
+
+        let made = try await service.makePumpForSetup(identifier: driver.descriptor.identifier)
+
+        #expect(made != nil)
+        #expect(await service.coordinator == nil)
+        #expect(await deviceState.load(kind: .pump) == nil)
+    }
+
+    @Test("No driver answers an identifier this build does not carry") func testSetupUnknownIdentifier() async throws {
+        let service = makeService(FakeTesseraPumpDriver())
+
+        #expect(try await service.makePumpForSetup(identifier: "nobody") == nil)
     }
 }

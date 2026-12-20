@@ -17,19 +17,18 @@
 		41FC07486AF05C2F918B5149 /* G6SensorKitUI.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = BC3B3FB2AD556E8C240E5ECC /* G6SensorKitUI.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		F831F1A9AAF836226D10A9C1 /* G6SensorKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F982169B11CCA602150B4E5D /* G6SensorKit.framework */; };
 		6ACDF54DFC7E666E691D5852 /* G6SensorKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = F982169B11CCA602150B4E5D /* G6SensorKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		5EB10000000000000000010 /* AdapterTrio.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5EB1000000000000000001 /* AdapterTrio.framework */; };
-		5EB10000000000000000011 /* AdapterTrio.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 5EB1000000000000000001 /* AdapterTrio.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		5EB10000000000000000020 /* YpsoKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5EB1000000000000000002 /* YpsoKit.framework */; };
-		5EB10000000000000000021 /* YpsoKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 5EB1000000000000000002 /* YpsoKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		5EB10000000000000000030 /* AdapterTrioUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5EB1000000000000000003 /* AdapterTrioUI.framework */; };
-		5EB10000000000000000031 /* AdapterTrioUI.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 5EB1000000000000000003 /* AdapterTrioUI.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		5EB10000000000000000010 /* TesseraTrio.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5EB1000000000000000001 /* TesseraTrio.framework */; };
+		5EB10000000000000000050 /* PumpHostKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5EB1000000000000000005 /* PumpHostKit.framework */; };
+		5EB10000000000000000051 /* PumpHostKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 5EB1000000000000000005 /* PumpHostKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		5EB10000000000000000011 /* TesseraTrio.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 5EB1000000000000000001 /* TesseraTrio.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		5EB10000000000000000020 /* YpsoTessera.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5EB1000000000000000002 /* YpsoTessera.framework */; };
+		5EB10000000000000000021 /* YpsoTessera.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 5EB1000000000000000002 /* YpsoTessera.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		5EB10000000000000000040 /* OsaidBindings.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5EB1000000000000000004 /* OsaidBindings.framework */; };
 		5EB10000000000000000041 /* OsaidBindings.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 5EB1000000000000000004 /* OsaidBindings.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		03B15F4B3077CD4B00DFEBE4 /* SyaiKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 03B15F4A3077CD4B00DFEBE4 /* SyaiKit.framework */; };
 		03B15F4D3077CD5400DFEBE4 /* SyaiKitUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 03B15F4C3077CD5400DFEBE4 /* SyaiKitUI.framework */; };
 		03B15F4E3077CD6100DFEBE4 /* SyaiKitUI.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 03B15F4C3077CD5400DFEBE4 /* SyaiKitUI.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		03B15F4F3077CD6100DFEBE4 /* SyaiKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 03B15F4A3077CD4B00DFEBE4 /* SyaiKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		5EA3000000000000000002 /* TrioPumpSetupEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA3000000000000000001 /* TrioPumpSetupEnvironment.swift */; };
 		041D1E995A6AE92E9289DC49 /* TreatmentsDataFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8D1A7CA8C10C4403D4BBFA7 /* TreatmentsDataFlow.swift */; };
 		0D9A5E34A899219C5C4CDFAF /* HistoryStateModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9455FA2D92E77A6C4AFED8A3 /* HistoryStateModel.swift */; };
 		110AEDE32C5193D200615CC9 /* BolusIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110AEDE02C5193D100615CC9 /* BolusIntent.swift */; };
@@ -116,8 +115,7 @@
 		3EA5210000000000000000B1 /* BigInt in Frameworks */ = {isa = PBXBuildFile; productRef = 3EA5210000000000000000B2 /* BigInt */; };
 		5E12FE112EBC0000000000B2 /* RoundWhiteDiscKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5E12FE112EBC0000000000B1 /* RoundWhiteDiscKit */; };
 		5E7E55A10000000000000002 /* TesseraKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5E7E55A10000000000000001 /* TesseraKit */; };
-		5E12FE112EBC00000000E1B0 /* TrioSessionLinkFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E12FE112EBC00000000E1F0 /* TrioSessionLinkFormat.swift */; };
-		5E12FE112EBC00000000E2B0 /* PumpSessionIntake.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E12FE112EBC00000000E2F0 /* PumpSessionIntake.swift */; };
+		5E7E55A10000000000000003 /* TesseraKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5E7E55A10000000000000004 /* TesseraKit */; };
 		3BD9687F2D8DDD8800899469 /* CryptoSwift in Frameworks */ = {isa = PBXBuildFile; productRef = 3BD9687E2D8DDD8800899469 /* CryptoSwift */; };
 		3E28F2AB2EB5337F00FB9EEB /* ConnectIQ in Frameworks */ = {isa = PBXBuildFile; productRef = 3E28F2AA2EB5337F00FB9EEB /* ConnectIQ */; };
 		3E5308A53002BC970075629E /* AccuChekKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3E5308A43002BC970075629E /* AccuChekKit.framework */; };
@@ -210,10 +208,10 @@
 			dstPath = "";
 			dstSubfolderSpec = 10;
 			files = (
-				5EB10000000000000000011 /* AdapterTrio.framework in Embed Frameworks */,
-				5EB10000000000000000021 /* YpsoKit.framework in Embed Frameworks */,
-				5EB10000000000000000031 /* AdapterTrioUI.framework in Embed Frameworks */,
+				5EB10000000000000000011 /* TesseraTrio.framework in Embed Frameworks */,
+				5EB10000000000000000021 /* YpsoTessera.framework in Embed Frameworks */,
 				5EB10000000000000000041 /* OsaidBindings.framework in Embed Frameworks */,
+				5EB10000000000000000051 /* PumpHostKit.framework in Embed Frameworks */,
 				03B15F4E3077CD6100DFEBE4 /* SyaiKitUI.framework in Embed Frameworks */,
 				03B15F4F3077CD6100DFEBE4 /* SyaiKit.framework in Embed Frameworks */,
 				3B4BA78F2D8DC0EC0069D5B8 /* TidepoolServiceKit.framework in Embed Frameworks */,
@@ -304,13 +302,12 @@
 		AC0F1A2B3C4D5E6F70819207 /* ExponentialSmoother.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ExponentialSmoother.swift; path = GlucoseSmoothing/Sources/GlucoseSmoothingCore/ExponentialSmoother.swift; sourceTree = SOURCE_ROOT; };
 		F982169B11CCA602150B4E5D /* G6SensorKit.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = G6SensorKit.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		BC3B3FB2AD556E8C240E5ECC /* G6SensorKitUI.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = G6SensorKitUI.framework; sourceTree = BUILT_PRODUCTS_DIR; };
-		5EB1000000000000000001 /* AdapterTrio.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = AdapterTrio.framework; sourceTree = BUILT_PRODUCTS_DIR; };
-		5EB1000000000000000002 /* YpsoKit.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = YpsoKit.framework; sourceTree = BUILT_PRODUCTS_DIR; };
-		5EB1000000000000000003 /* AdapterTrioUI.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = AdapterTrioUI.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		5EB1000000000000000001 /* TesseraTrio.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = TesseraTrio.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		5EB1000000000000000002 /* YpsoTessera.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = YpsoTessera.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		5EB1000000000000000004 /* OsaidBindings.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = OsaidBindings.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		5EB1000000000000000005 /* PumpHostKit.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = PumpHostKit.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		03B15F4A3077CD4B00DFEBE4 /* SyaiKit.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = SyaiKit.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		03B15F4C3077CD5400DFEBE4 /* SyaiKitUI.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = SyaiKitUI.framework; sourceTree = BUILT_PRODUCTS_DIR; };
-		5EA3000000000000000001 /* TrioPumpSetupEnvironment.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = TrioPumpSetupEnvironment.swift; sourceTree = "<group>"; };
 		10E61A0885164081B57C357C /* NightscoutUploadSerializer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NightscoutUploadSerializer.swift; sourceTree = "<group>"; };
 		110AEDE02C5193D100615CC9 /* BolusIntent.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BolusIntent.swift; sourceTree = "<group>"; };
 		110AEDE12C5193D100615CC9 /* BolusIntentRequest.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BolusIntentRequest.swift; sourceTree = "<group>"; };
@@ -468,8 +465,6 @@
 		AABB00012C54389F00211FAC /* TreatmentsSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TreatmentsSettingsView.swift; sourceTree = "<group>"; };
 		AAFF91130F2FCCC7EBBA11AD /* BasalProfileEditorStateModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BasalProfileEditorStateModel.swift; sourceTree = "<group>"; };
 		AF65DA88F972B56090AD6AC3 /* PumpConfigDataFlow.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PumpConfigDataFlow.swift; sourceTree = "<group>"; };
-		5E12FE112EBC00000000E1F0 /* TrioSessionLinkFormat.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TrioSessionLinkFormat.swift; sourceTree = "<group>"; };
-		5E12FE112EBC00000000E2F0 /* PumpSessionIntake.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PumpSessionIntake.swift; sourceTree = "<group>"; };
 		B015AFF12E600000000D7351 /* AdjustmentManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdjustmentManager.swift; sourceTree = "<group>"; };
 		B015AFF42E600000000D7351 /* AdjustmentManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdjustmentManagerTests.swift; sourceTree = "<group>"; };
 		B015AFE12E500000000D7351 /* BolusSafetyValidator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BolusSafetyValidator.swift; sourceTree = "<group>"; };
@@ -631,10 +626,10 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				5EB10000000000000000010 /* AdapterTrio.framework in Frameworks */,
-				5EB10000000000000000020 /* YpsoKit.framework in Frameworks */,
-				5EB10000000000000000030 /* AdapterTrioUI.framework in Frameworks */,
+				5EB10000000000000000010 /* TesseraTrio.framework in Frameworks */,
+				5EB10000000000000000020 /* YpsoTessera.framework in Frameworks */,
 				5EB10000000000000000040 /* OsaidBindings.framework in Frameworks */,
+				5EB10000000000000000050 /* PumpHostKit.framework in Frameworks */,
 				03B15F4D3077CD5400DFEBE4 /* SyaiKitUI.framework in Frameworks */,
 				03B15F4B3077CD4B00DFEBE4 /* SyaiKit.framework in Frameworks */,
 				CE95BF632BA771BE00DC3DE3 /* LoopTestingKit.framework in Frameworks */,
@@ -685,6 +680,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5E7E55A10000000000000003 /* TesseraKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1154,7 +1150,6 @@
 				3811DEA525C9D88300A708ED /* UnlockManager */,
 				38E87406274F9AA500975559 /* UserNotifications */,
 				38E8754D275556E100975559 /* WatchManager */,
-				5E12FE112EBC0000000000E7 /* PumpSession */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -2037,16 +2032,6 @@
 				BDF34F882C10C65E00D51995 /* Data */,
 			);
 			path = LiveActivity;
-			sourceTree = "<group>";
-		};
-		5E12FE112EBC0000000000E7 /* PumpSession */ = {
-			isa = PBXGroup;
-			children = (
-				5E12FE112EBC00000000E2F0 /* PumpSessionIntake.swift */,
-				5E12FE112EBC00000000E1F0 /* TrioSessionLinkFormat.swift */,
-				5EA3000000000000000001 /* TrioPumpSetupEnvironment.swift */,
-			);
-			path = PumpSession;
 			sourceTree = "<group>";
 		};
 		99C01B871ACAB3F32CE755C7 /* PumpConfig */ = {
@@ -3356,6 +3341,9 @@
 				3E1D5D7530B38477009336E6 /* TrioTests */,
 			);
 			name = TrioTests;
+			packageProductDependencies = (
+				5E7E55A10000000000000004 /* TesseraKit */,
+			);
 			productName = TrioTests;
 			productReference = 38FCF3ED25E9028E0078B0D1 /* TrioTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
@@ -4457,6 +4445,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 5E12FE112EBC0000000000B0 /* XCLocalSwiftPackageReference "RoundWhiteDiscKit" */;
 			productName = RoundWhiteDiscKit;
+		};
+		5E7E55A10000000000000004 /* TesseraKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5E7E55A10000000000000000 /* XCLocalSwiftPackageReference "TesseraKit" */;
+			productName = TesseraKit;
 		};
 		5E7E55A10000000000000001 /* TesseraKit */ = {
 			isa = XCSwiftPackageProductDependency;

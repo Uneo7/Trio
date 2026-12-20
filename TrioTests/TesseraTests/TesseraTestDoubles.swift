@@ -100,7 +100,7 @@ actor FakeTesseraAlerts: DeviceAlertPresenting {
 /// The coordinator reaches the condition on its own task. Tests wait for it, and never sleep.
 func eventually(
     timeout: TimeInterval = 5,
-    _ condition: @Sendable () async -> Bool
+    _ condition: @Sendable() async -> Bool
 ) async -> Bool {
     let deadline = Date().addingTimeInterval(timeout)
     while Date() < deadline {

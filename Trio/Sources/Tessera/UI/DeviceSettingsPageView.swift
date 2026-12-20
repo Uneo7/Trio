@@ -7,6 +7,18 @@ struct DeviceSettingsPageView: View {
     let model: DeviceSettingsModel
 
     var body: some View {
+        DevicePageList(model: model)
+            .navigationTitle(model.page.title ?? "")
+            .task { await model.load() }
+    }
+}
+
+/// The rows of a page, the confirmation and the note. A settings page and a
+/// setup step both draw through this.
+struct DevicePageList: View {
+    let model: any DevicePageDriving
+
+    var body: some View {
         List {
             ForEach(model.page.sections) { section in
                 Section {
@@ -20,9 +32,13 @@ struct DeviceSettingsPageView: View {
                 }
             }
         }
-        .navigationTitle(model.page.title ?? "")
-        .task { await model.load() }
-        .alert(
+        .devicePageAlerts(model)
+    }
+}
+
+extension View {
+    func devicePageAlerts(_ model: any DevicePageDriving) -> some View {
+        alert(
             model.pending?.confirmation.title ?? "",
             isPresented: Binding(
                 get: { model.pending != nil },
@@ -55,7 +71,7 @@ struct DeviceSettingsPageView: View {
 
 private struct RowView: View {
     let row: SettingsPage.Row
-    let model: DeviceSettingsModel
+    let model: any DevicePageDriving
 
     var body: some View {
         switch row {
@@ -73,8 +89,8 @@ private struct RowView: View {
                 get: { isOn },
                 set: { value in Task { await model.setToggle(id: id, isOn: value) } }
             ))
-            .disabled(!availability.isOn)
-            .reason(availability)
+                .disabled(!availability.isOn)
+                .reason(availability)
 
         case let .field(field):
             FieldView(field: field, model: model)
@@ -102,7 +118,7 @@ private struct NoticeView: View {
 
 private struct ChoiceView: View {
     let choice: SettingsPage.Choice
-    let model: DeviceSettingsModel
+    let model: any DevicePageDriving
 
     var body: some View {
         if choice.availability.isOn {
@@ -126,7 +142,7 @@ private struct ChoiceView: View {
 
 private struct FieldView: View {
     let field: SettingsPage.Field
-    let model: DeviceSettingsModel
+    let model: any DevicePageDriving
 
     @State private var text = ""
 
@@ -151,7 +167,7 @@ private struct FieldView: View {
 
 private struct ActionView: View {
     let action: SettingsPage.Action
-    let model: DeviceSettingsModel
+    let model: any DevicePageDriving
 
     var body: some View {
         Button(role: action.isDestructive ? .destructive : nil) {

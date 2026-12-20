@@ -11,16 +11,14 @@ import Testing
         return (TesseraDeviceStateStore(defaults: defaults), defaults, name)
     }
 
-    @Test("Nothing is stored until a device is saved")
-    func emptyStore() async throws {
+    @Test("Nothing is stored until a device is saved") func emptyStore() async throws {
         let (store, defaults, name) = try makeStore()
         defer { defaults.removePersistentDomain(forName: name) }
         #expect(await store.load(kind: .pump) == nil)
         #expect(await store.load(kind: .cgm) == nil)
     }
 
-    @Test("A device's identifier and state come back as they went in")
-    func roundTrip() async throws {
+    @Test("A device's identifier and state come back as they went in") func roundTrip() async throws {
         let (store, defaults, name) = try makeStore()
         defer { defaults.removePersistentDomain(forName: name) }
 
@@ -31,8 +29,7 @@ import Testing
         #expect(await store.load(kind: .cgm) == nil)
     }
 
-    @Test("A driver with nothing to restore is still remembered")
-    func identifierWithoutState() async throws {
+    @Test("A driver with nothing to restore is still remembered") func identifierWithoutState() async throws {
         let (store, defaults, name) = try makeStore()
         defer { defaults.removePersistentDomain(forName: name) }
 
@@ -43,8 +40,7 @@ import Testing
         #expect(loaded.state == nil)
     }
 
-    @Test("The two kinds do not share a slot")
-    func kindsAreSeparate() async throws {
+    @Test("The two kinds do not share a slot") func kindsAreSeparate() async throws {
         let (store, defaults, name) = try makeStore()
         defer { defaults.removePersistentDomain(forName: name) }
 
