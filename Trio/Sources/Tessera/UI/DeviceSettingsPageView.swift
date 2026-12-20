@@ -105,6 +105,65 @@ private struct RowView: View {
 
         case let .action(action):
             ActionView(action: action, model: model)
+
+        case let .gauge(gauge):
+            GaugeRow(gauge: gauge)
+
+        case let .state(_, title, value, level):
+            LabeledContent(title) {
+                HStack(spacing: 6) {
+                    Circle().fill(level.tint).frame(width: 9, height: 9)
+                    Text(value)
+                }
+            }
+        }
+    }
+}
+
+/// A figure that runs down: the number large, what is left as a bar.
+private struct GaugeRow: View {
+    let gauge: SettingsPage.Gauge
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(gauge.value)
+                    .font(.system(size: 30, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                if let unit = gauge.unit {
+                    Text(unit).font(.subheadline).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if let caption = gauge.caption {
+                    Text(caption).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                }
+            }
+            if let fraction = gauge.fraction {
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(.quaternary)
+                        Capsule().fill(tint).frame(width: proxy.size.width * fraction)
+                    }
+                }
+                .frame(height: 6)
+            }
+            Text(gauge.title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var tint: Color { gauge.level.tint }
+}
+
+extension SettingsPage.Level {
+    var tint: Color {
+        switch self {
+        case .info: .green
+        case .warning: .orange
+        case .critical: .red
         }
     }
 }

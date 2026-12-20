@@ -30,7 +30,9 @@ extension PumpConfig {
                                 BluetoothRequiredView()
                                 Spacer()
                             }
-                        } else if let pumpState = state.pumpState {
+                        } else if let pumpState = state.pumpState,
+                                  state.provider.apsManager.pumpManager != nil
+                        {
                             Button {
                                 state.setupPump = true
                             } label: {
@@ -97,9 +99,7 @@ extension PumpConfig {
             .navigationBarTitleDisplayMode(.automatic)
             .navigationTitle("Insulin Pump")
             .sheet(isPresented: $state.setupPump) {
-                if state.provider.apsManager.pumpManager == nil, state.pumpState != nil {
-                    TesseraPumpSheet(resolver: resolver) { state.setupPump = false }
-                } else if let pumpManager = state.provider.apsManager.pumpManager {
+                if let pumpManager = state.provider.apsManager.pumpManager {
                     PumpSettingsView(
                         pumpManager: pumpManager,
                         bluetoothManager: state.provider.apsManager.bluetoothManager!,

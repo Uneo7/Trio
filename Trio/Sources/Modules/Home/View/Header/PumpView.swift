@@ -33,6 +33,24 @@ struct PumpView: View {
         }
     }
 
+    /// A pump whose first read has not landed keeps its pills, with the unit
+    /// and no figure: an empty header reads as no pump at all.
+    private static let noFigure = "--"
+
+    private var reservoirText: String {
+        guard let reservoir else { return Self.noFigure + String(localized: " U", comment: "Insulin unit") }
+        if reservoir == 0xDEAD_BEEF { return "50+ " + String(localized: "U", comment: "Insulin unit") }
+        let figure = Formatter.integerFormatter.string(from: reservoir as NSNumber) ?? Self.noFigure
+        return figure + String(localized: " U", comment: "Insulin unit")
+    }
+
+    private var batteryText: String {
+        guard let percent = battery.first?.percent, battery.first?.display == true else {
+            return Self.noFigure + " %"
+        }
+        return (percent / 100).formatted(.wholePercent)
+    }
+
     var body: some View {
         if let pumpStatusHighlightMessage = pumpStatusHighlightMessage { // display message instead pump info
             VStack(alignment: .center, spacing: 4) {
@@ -69,25 +87,15 @@ struct PumpView: View {
                     }
                     .frame(alignment: .top)
                 }
-                if let reservoir = reservoir {
+                if !name.isEmpty {
                     HStack {
                         Image(systemName: "cross.vial.fill")
                             .font(.callout)
 
-                        if reservoir == 0xDEAD_BEEF {
-                            Text("50+ " + String(localized: "U", comment: "Insulin unit"))
-                                .font(.callout)
-                                .fontWeight(.bold)
-                                .fontDesign(.rounded)
-                        } else {
-                            Text(
-                                Formatter.integerFormatter
-                                    .string(from: reservoir as NSNumber)! + String(localized: " U", comment: "Insulin unit")
-                            )
+                        Text(reservoirText)
                             .font(.callout)
                             .fontWeight(.bold)
                             .fontDesign(.rounded)
-                        }
                     }
                     .padding(.vertical, 5)
                     .padding(.horizontal, 10)
@@ -101,12 +109,12 @@ struct PumpView: View {
                     .accessibilityValue(Text(reservoirAccessibilityValue))
                 }
 
-                if (battery.first?.display) != nil, let shouldBatteryDisplay = battery.first?.display, shouldBatteryDisplay {
+                if !name.isEmpty {
                     HStack {
                         Image(systemName: "battery.100")
                             .font(.callout)
                             .foregroundStyle(batteryColor)
-                        Text(((battery.first?.percent ?? 100) / 100).formatted(.wholePercent))
+                        Text(batteryText)
                             .font(.callout).fontWeight(.bold).fontDesign(.rounded)
                     }
                     .accessibilityElement(children: .ignore)
