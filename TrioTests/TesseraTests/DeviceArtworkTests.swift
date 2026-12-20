@@ -32,8 +32,7 @@ import UIKit
         #expect(image.size == CGSize(width: 1, height: 1))
     }
 
-    @Test("A PDF is drawn at the height the view asks for, and keeps its shape")
-    func pdfImage() throws {
+    @Test("A PDF is drawn at the height the view asks for, and keeps its shape") func pdfImage() throws {
         let artwork = DeviceArtwork(format: .pdf, data: pdf)
         let image = try #require(UIImage(artwork: artwork, height: 30))
         #expect(image.size.height == 30)
@@ -45,8 +44,7 @@ import UIKit
         #expect(UIImage(artwork: DeviceArtwork(format: .pdf, data: Data([1, 2, 3])), height: 90) == nil)
     }
 
-    @Test("The service answers with the picture the registry holds")
-    func serviceArtwork() async throws {
+    @Test("The service answers with the picture the registry holds") func serviceArtwork() async throws {
         let driver = FakeTesseraPumpDriver()
         var registry = DeviceRegistry()
         let bytes = try png

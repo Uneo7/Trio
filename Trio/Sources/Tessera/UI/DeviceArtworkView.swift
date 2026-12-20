@@ -25,8 +25,8 @@ extension UIImage {
     /// own.
     convenience init?(artwork: DeviceArtwork, height: CGFloat) {
         switch artwork.format {
-        case .png,
-             .jpeg:
+        case .jpeg,
+             .png:
             self.init(data: artwork.data)
         case .pdf:
             guard let page = Self.firstPage(of: artwork.data) else { return nil }

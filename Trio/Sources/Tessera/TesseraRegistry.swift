@@ -1,9 +1,13 @@
 import Foundation
+import PumpHostKit
 import TesseraKit
 import TesseraTrio
 import YpsoTessera
 
 enum TesseraDeviceRegistry {
+    /// One link is spent once, whichever path reads it.
+    static let once = OneShotLinks()
+
     static func make() -> DeviceRegistry {
         var registry = DeviceRegistry()
         register(into: &registry)
@@ -17,8 +21,19 @@ enum TesseraDeviceRegistry {
     }
 
     static func register(into registry: inout DeviceRegistry) {
-        registry.registerPumpKits(log: { message in
-            TesseraPumpService.log(DeviceLogEntry(.debug, message))
-        })
+        registry.registerPumpKits(host: hostInputs())
+    }
+
+    /// The few things only the app has. Each kit builds the rest itself, on
+    /// the storage namespace of its own driver, so nothing here names a
+    /// pump.
+    static func hostInputs() -> PumpHostInputs {
+        let scheme = TesseraSessionLinkFormat.appScheme(excluding: PumpKits.linkSchemes.first ?? "")
+        return PumpHostInputs(
+            format: TesseraSessionLinkFormat(scheme: scheme),
+            sessionLinkScheme: scheme,
+            once: once,
+            log: { message in TesseraPumpService.log(DeviceLogEntry(.debug, message)) }
+        )
     }
 }
