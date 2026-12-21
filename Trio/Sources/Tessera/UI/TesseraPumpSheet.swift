@@ -1,6 +1,7 @@
 import SwiftUI
-import TesseraKit
 import Swinject
+import TesseraKit
+import TesseraUI
 
 /// The page of the attached Tessera pump. Shown where a LoopKit pump would
 /// open its own settings, so a tap from the home header or the pump menu

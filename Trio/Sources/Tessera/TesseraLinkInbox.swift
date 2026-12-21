@@ -1,4 +1,5 @@
 import Foundation
+import TesseraUI
 
 /// The app's one door for a link a device's setup takes from outside the app.
 ///
@@ -59,7 +60,13 @@ import Foundation
         listener = nil
     }
 
+    func declare(_ schemes: [String]) {
+        Self.declaredSchemes = schemes
+    }
+
     func discard() {
         pending = nil
     }
 }
+
+extension TesseraLinkInbox: DeviceLinkInbox {}

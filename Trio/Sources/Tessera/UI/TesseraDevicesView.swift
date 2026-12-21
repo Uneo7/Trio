@@ -1,6 +1,7 @@
 import SwiftUI
 import Swinject
 import TesseraKit
+import TesseraUI
 
 /// One row for every device, whether it runs or can be added.
 private struct DeviceRow: View {
@@ -76,7 +77,7 @@ struct TesseraDevicesView: View {
         .task { await load() }
         .sheet(isPresented: Binding(get: { setup != nil }, set: { if !$0 { setup = nil } })) {
             if let setup {
-                NavigationStack { DeviceSetupFlowView(model: setup) }
+                NavigationStack { DeviceSetupFlowView(model: setup, inbox: TesseraLinkInbox.shared) }
             }
         }
     }

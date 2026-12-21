@@ -22,6 +22,8 @@
 		5EB10000000000000000051 /* PumpHostKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 5EB1000000000000000005 /* PumpHostKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		5EB10000000000000000011 /* TesseraTrio.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 5EB1000000000000000001 /* TesseraTrio.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		5EB10000000000000000020 /* YpsoTessera.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5EB1000000000000000002 /* YpsoTessera.framework */; };
+		5EB10000000000000000060 /* TesseraUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5EB1000000000000000006 /* TesseraUI.framework */; };
+		5EB10000000000000000061 /* TesseraUI.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 5EB1000000000000000006 /* TesseraUI.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		5EB10000000000000000021 /* YpsoTessera.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 5EB1000000000000000002 /* YpsoTessera.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		5EB10000000000000000040 /* OsaidBindings.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5EB1000000000000000004 /* OsaidBindings.framework */; };
 		5EB10000000000000000041 /* OsaidBindings.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 5EB1000000000000000004 /* OsaidBindings.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
@@ -210,6 +212,7 @@
 			files = (
 				5EB10000000000000000011 /* TesseraTrio.framework in Embed Frameworks */,
 				5EB10000000000000000021 /* YpsoTessera.framework in Embed Frameworks */,
+				5EB10000000000000000061 /* TesseraUI.framework in Embed Frameworks */,
 				5EB10000000000000000041 /* OsaidBindings.framework in Embed Frameworks */,
 				5EB10000000000000000051 /* PumpHostKit.framework in Embed Frameworks */,
 				03B15F4E3077CD6100DFEBE4 /* SyaiKitUI.framework in Embed Frameworks */,
@@ -304,6 +307,7 @@
 		BC3B3FB2AD556E8C240E5ECC /* G6SensorKitUI.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = G6SensorKitUI.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		5EB1000000000000000001 /* TesseraTrio.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = TesseraTrio.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		5EB1000000000000000002 /* YpsoTessera.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = YpsoTessera.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		5EB1000000000000000006 /* TesseraUI.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = TesseraUI.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		5EB1000000000000000004 /* OsaidBindings.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = OsaidBindings.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		5EB1000000000000000005 /* PumpHostKit.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = PumpHostKit.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		03B15F4A3077CD4B00DFEBE4 /* SyaiKit.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = SyaiKit.framework; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -628,6 +632,7 @@
 			files = (
 				5EB10000000000000000010 /* TesseraTrio.framework in Frameworks */,
 				5EB10000000000000000020 /* YpsoTessera.framework in Frameworks */,
+				5EB10000000000000000060 /* TesseraUI.framework in Frameworks */,
 				5EB10000000000000000040 /* OsaidBindings.framework in Frameworks */,
 				5EB10000000000000000050 /* PumpHostKit.framework in Frameworks */,
 				03B15F4D3077CD5400DFEBE4 /* SyaiKitUI.framework in Frameworks */,
