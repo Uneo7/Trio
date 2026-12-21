@@ -54,9 +54,13 @@ enum TesseraLegacyPairing {
         guard carriesPairing(state),
               let blob = try? PropertyListSerialization.data(fromPropertyList: state, format: .binary, options: 0)
         else {
-            info(.pump, """
-            legacy pairing: the stored pairing of \(identifier) is not complete             (address: \(state["pumpAddress"] != nil), namespace: \(state["storageNamespace"] != nil),             serial: \(state["pumpSerial"] != nil)). Pair the pump again.
-            """)
+            let address = state["pumpAddress"] != nil
+            let namespace = state["storageNamespace"] != nil
+            let serial = state["pumpSerial"] != nil
+            info(
+                .pump,
+                "legacy pairing: the stored pairing of \(identifier) is not complete (address: \(address), namespace: \(namespace), serial: \(serial)). Pair the pump again."
+            )
             return nil
         }
 

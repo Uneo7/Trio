@@ -6,6 +6,7 @@ struct TesseraPumpUpdate {
     var isSuspended: Bool
     /// The part of the bolus that is delivered, 0 to 1. `nil` when no bolus runs.
     var bolusFraction: Decimal?
+    var bolus: BolusStatus
 }
 
 /// Drives a TesseraKit pump from the delivery seam.
@@ -66,7 +67,7 @@ final class TesseraPumpDosing: PumpDosing, @unchecked Sendable {
         }
         previous?.cancel()
         guard let coordinator else {
-            onUpdate(TesseraPumpUpdate(isSuspended: true, bolusFraction: nil))
+            onUpdate(TesseraPumpUpdate(isSuspended: true, bolusFraction: nil, bolus: .noBolus))
             return
         }
         let task = Task { [weak self] in
@@ -83,8 +84,16 @@ final class TesseraPumpDosing: PumpDosing, @unchecked Sendable {
         lock.withLock { self.snapshot = snapshot }
         onUpdate(TesseraPumpUpdate(
             isSuspended: snapshot.status.mode != .running,
-            bolusFraction: Self.fraction(of: snapshot.bolusProgress)
+            bolusFraction: Self.fraction(of: snapshot.bolusProgress),
+            bolus: Self.bolusStatus(snapshot)
         ))
+    }
+
+    private static func bolusStatus(_ snapshot: PumpSnapshot) -> BolusStatus {
+        if case .inProgress = snapshot.status.bolus { return .inProgress }
+        if snapshot.bolusProgress != nil { return .inProgress }
+        if case .commanding(.bolus) = snapshot.phase { return .initiating }
+        return .noBolus
     }
 
     private static func fraction(of progress: BolusProgress?) -> Decimal? {

@@ -105,7 +105,10 @@ final class TesseraPumpEventStore: PumpEventStoring {
             return reconciliation
         }
 
-        info(.pump, "tessera history: \(doses.count) read, \(result.inserted) new, \(result.updated) updated, \(result.withdrawnRemoteIdentifiers.count) withdrawn")
+        info(
+            .pump,
+            "tessera history: \(doses.count) read, \(result.inserted) new, \(result.updated) updated, \(result.withdrawnRemoteIdentifiers.count) withdrawn"
+        )
         if result.inserted > 0 || result.updated > 0 || !result.withdrawnRemoteIdentifiers.isEmpty {
             didChange()
         }

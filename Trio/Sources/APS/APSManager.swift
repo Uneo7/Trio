@@ -238,6 +238,12 @@ final class BaseAPSManager: APSManager, Injectable {
         // The LoopKit path reports the same two facts for itself.
         guard pumpManager == nil else { return }
         isSuspended = update.isSuspended
+        // The home and treatment screens read the label and the cancel button
+        // from this, and the LoopKit path sends it from a delegate callback
+        // that this path never gets.
+        if deviceDataManager.bolusTrigger.value != update.bolus {
+            deviceDataManager.bolusTrigger.send(update.bolus)
+        }
         bolusProgress.send(update.bolusFraction)
     }
 

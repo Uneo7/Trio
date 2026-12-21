@@ -49,7 +49,7 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
     /// the screen only once the history merge has run; this does not wait.
     let externalBattery = CurrentValueSubject<Int?, Never>(nil)
     /// The smallest bolus of a pump this manager does not own.
-    var readExternalBolusStep: (@Sendable () -> Decimal?)?
+    var readExternalBolusStep: (@Sendable() -> Decimal?)?
     private static let legacyReservoirFile = "monitor/reservoir.json"
     @Injected() private var pumpHistoryStorage: PumpHistoryStorage!
     @Injected() private var pumpStatusStorage: PumpStatusStorage!
@@ -60,7 +60,7 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
     @Injected() private var settingsManager: SettingsManager!
     @Injected() private var bluetoothProvider: BluetoothStateManager!
     /// The heartbeat knows only a LoopKit pump.
-    var readExternalPumpData: (@Sendable () async -> Bool)?
+    var readExternalPumpData: (@Sendable() async -> Bool)?
     @Injected() private var trioAlertManager: TrioAlertManager!
     @Injected() private var deviceLogStore: DeviceLogStore!
     // lazy to avoid circular dependency (NightscoutManager → PumpHistoryStorage)
@@ -312,7 +312,7 @@ final class BaseDeviceDataManager: DeviceDataManager, Injectable {
     }
 
     /// Aligns the radio of a pump this manager does not own.
-    var setExternalHeartbeat: (@Sendable (Date?, TimeInterval?) async -> Void)?
+    var setExternalHeartbeat: (@Sendable(Date?, TimeInterval?) async -> Void)?
 
     func heartbeat(date: Date) {
         guard pumpUpdateCancellable == nil else {

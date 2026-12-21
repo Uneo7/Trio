@@ -10,10 +10,10 @@ actor TesseraPumpService {
     private let loop: any LoopTriggering
     private let alerts: any DeviceAlertPresenting
     private let diagnostics: PumpCoordinator.Diagnostics
-    private let limits: @Sendable () -> (maxBolus: Decimal, maxBasal: Decimal)?
-    private let onAttach: @Sendable (String, Data?) -> Void
-    private let readInterval: @Sendable () async -> TimeInterval
-    private let onNotice: @Sendable (TesseraStatusReport.Highlight?) -> Void
+    private let limits: @Sendable() -> (maxBolus: Decimal, maxBasal: Decimal)?
+    private let onAttach: @Sendable(String, Data?) -> Void
+    private let readInterval: @Sendable() async -> TimeInterval
+    private let onNotice: @Sendable(TesseraStatusReport.Highlight?) -> Void
 
     private(set) var coordinator: PumpCoordinator?
     private var currentDriver: (any PumpDriver)?
@@ -29,10 +29,10 @@ actor TesseraPumpService {
         diagnostics: @escaping PumpCoordinator.Diagnostics = { entry in
             debug(.pump, "tessera: \(entry.message)")
         },
-        limits: @escaping @Sendable () -> (maxBolus: Decimal, maxBasal: Decimal)? = { nil },
-        onAttach: @escaping @Sendable (String, Data?) -> Void = { _, _ in },
-        readInterval: @escaping @Sendable () async -> TimeInterval = { 10 },
-        onNotice: @escaping @Sendable (TesseraStatusReport.Highlight?) -> Void = { _ in }
+        limits: @escaping @Sendable() -> (maxBolus: Decimal, maxBasal: Decimal)? = { nil },
+        onAttach: @escaping @Sendable(String, Data?) -> Void = { _, _ in },
+        readInterval: @escaping @Sendable() async -> TimeInterval = { 10 },
+        onNotice: @escaping @Sendable(TesseraStatusReport.Highlight?) -> Void = { _ in }
     ) {
         self.registry = registry
         self.eventStore = eventStore
@@ -162,7 +162,8 @@ actor TesseraPumpService {
         guard let bolus = TesseraInsulinUnits.amount(settings.maxBolus),
               let basal = TesseraInsulinUnits.rate(settings.maxBasal) else { return }
         switch await coordinator.syncDeliveryLimits(DeliveryLimits(maximumBolus: bolus, maximumBasalRate: basal)) {
-        case .completed, .approximated:
+        case .approximated,
+             .completed:
             break
         case .refused(.unsupported):
             // A pump that holds no limits of its own. Trio applies them before
