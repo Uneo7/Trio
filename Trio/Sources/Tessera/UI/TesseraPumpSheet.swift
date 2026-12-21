@@ -18,6 +18,7 @@ struct TesseraPumpSheet: View {
             Group {
                 if let model {
                     DeviceSettingsPageView(model: model, onClose: onDone)
+                        .tesseraChrome()
                 } else if loaded {
                     TesseraDevicesView(resolver: resolver)
                 } else {

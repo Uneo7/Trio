@@ -1,6 +1,7 @@
 import SwiftUI
 import Swinject
 import TesseraKit
+import TesseraTrio
 import TesseraUI
 
 /// One row for every device, whether it runs or can be added.
@@ -37,6 +38,9 @@ struct TesseraDevicesView: View {
     @State private var hasNoSetup = false
     @State private var artwork: [String: DeviceArtwork] = [:]
     @State private var attachedIdentifier: String?
+    /// The settings that belong to Tessera and to no device, so a person
+    /// with two pumps answers once.
+    @State private var tessera = DeviceSettingsModel(device: TesseraAppSettings())
 
     var body: some View {
         List {
@@ -44,13 +48,16 @@ struct TesseraDevicesView: View {
                 Section {
                     NavigationLink {
                         DeviceSettingsPageView(model: model, onClose: closeSettings)
+                            .tesseraChrome()
                     } label: {
                         DeviceRow(name: model.page.title ?? attachedName, artwork: model.artwork)
                     }
+                    .listRowBackground(Color.chart)
                 } header: {
                     Text("Active devices", comment: "Header above the devices that are set up and running")
                 }
             }
+            DevicePageSections(model: tessera)
             Section {
                 ForEach(offered, id: \.identifier) { descriptor in
                     Button {
@@ -59,6 +66,7 @@ struct TesseraDevicesView: View {
                         DeviceRow(name: descriptor.displayName, artwork: artwork[descriptor.identifier])
                     }
                     .buttonStyle(.plain)
+                    .listRowBackground(Color.chart)
                 }
             } header: {
                 Text("Add a device", comment: "Header above the devices this build can set up")
@@ -73,11 +81,19 @@ struct TesseraDevicesView: View {
                 }
             }
         }
+        .tesseraChrome()
+        .devicePageAlerts(tessera)
         .navigationTitle("Tessera")
-        .task { await load() }
+        .task {
+            await load()
+            await tessera.load()
+        }
         .sheet(isPresented: Binding(get: { setup != nil }, set: { if !$0 { setup = nil } })) {
             if let setup {
-                NavigationStack { DeviceSetupFlowView(model: setup, inbox: TesseraLinkInbox.shared) }
+                NavigationStack {
+                    DeviceSetupFlowView(model: setup, inbox: TesseraLinkInbox.shared)
+                        .tesseraChrome()
+                }
             }
         }
     }
