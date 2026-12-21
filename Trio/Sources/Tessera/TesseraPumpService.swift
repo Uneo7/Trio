@@ -174,20 +174,20 @@ actor TesseraPumpService {
     }
 
     /// A driver can ask for its own removal. The request arrives on the event stream.
-    func publishNotice() async {
+    func publishNotice(progress: Double? = nil) async {
         guard let noticing = currentDriver as? any PumpStatusNoticing else {
             onNotice(nil)
             return
         }
-        onNotice(TesseraStatusReport.highlight(of: await noticing.statusNotice))
+        onNotice(TesseraStatusReport.highlight(of: await noticing.statusNotice, progress: progress))
     }
 
     private func watch(_ coordinator: PumpCoordinator) {
         watchTask = Task { [weak self] in
             let snapshots = await coordinator.snapshots()
-            for await _ in snapshots {
+            for await snapshot in snapshots {
                 if Task.isCancelled { return }
-                await self?.publishNotice()
+                await self?.publishNotice(progress: snapshot.readProgress)
                 guard await coordinator.driverWantsDeletion else { continue }
                 await self?.detach()
                 return

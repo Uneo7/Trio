@@ -249,4 +249,24 @@ import Testing
 
         #expect(try await service.makePumpForSetup(identifier: "nobody") == nil)
     }
+
+    @Test("The service answers with the picture the registry holds") func serviceArtwork() async throws {
+        defer { cleanUp() }
+        let driver = FakeTesseraPumpDriver()
+        var registry = DeviceRegistry()
+        registry.register(
+            pump: driver.descriptor,
+            artwork: { DeviceArtwork(format: .png, data: Data([1, 2, 3])) }
+        ) { _ in driver }
+        let service = TesseraPumpService(
+            registry: registry,
+            eventStore: eventStore,
+            deviceState: deviceState,
+            loop: loop,
+            alerts: alerts
+        )
+
+        #expect(await service.artwork(for: driver.descriptor.identifier)?.format == .png)
+        #expect(await service.artwork(for: "no.such.device") == nil)
+    }
 }

@@ -139,6 +139,9 @@ extension Home {
         var preprocessedData: [(id: UUID, forecast: Forecast, forecastValue: ForecastValue)] = []
         var pumpStatusHighlightMessage: String?
         var pumpStatusHighlightState: DeviceStatusHighlightState?
+        /// How far the work behind the message has got. Nil when the device
+        /// cannot say.
+        var pumpStatusHighlightProgress: Double?
         var pumpStatusBadgeImage: UIImage?
         var pumpStatusBadgeColor: Color?
         var tidepoolLoginRequired = false
@@ -844,6 +847,7 @@ extension Home {
                 guard !didDeactivate else {
                     pumpStatusHighlightMessage = nil
                     pumpStatusHighlightState = nil
+                    pumpStatusHighlightProgress = nil
                     return
                 }
                 if let statusHighlight = self.provider.deviceManager.pumpManager?.pumpStatusHighlight,
@@ -856,9 +860,11 @@ extension Home {
                 guard let other = self.provider.deviceManager.externalHighlight.value else {
                     pumpStatusHighlightMessage = nil
                     pumpStatusHighlightState = nil
+                    pumpStatusHighlightProgress = nil
                     return
                 }
                 pumpStatusHighlightMessage = other.message
+                pumpStatusHighlightProgress = other.progress
                 switch other.level {
                 case .busy: pumpStatusHighlightState = .busy
                 case .warning: pumpStatusHighlightState = .warning

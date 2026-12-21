@@ -15,12 +15,15 @@ struct TesseraStatusReport: Sendable, Equatable {
 
         var message: String
         var level: Level
+        /// How far the work has got, 0 to 1. Nil when the device cannot
+        /// say, which the screen shows as a wait of unknown length.
+        var progress: Double?
     }
 
-    static func highlight(of notice: PumpStatusNotice) -> Highlight? {
+    static func highlight(of notice: PumpStatusNotice, progress: Double? = nil) -> Highlight? {
         guard let message = notice.message else { return nil }
         switch notice.level {
-        case .busy: return Highlight(message: message, level: .busy)
+        case .busy: return Highlight(message: message, level: .busy, progress: progress)
         case .warning: return Highlight(message: message, level: .warning)
         case .critical: return Highlight(message: message, level: .critical)
         case .normal: return nil

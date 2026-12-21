@@ -10,6 +10,7 @@ struct PumpView: View {
     let timerDate: Date
     let pumpStatusHighlightMessage: String?
     var pumpStatusHighlightState: DeviceStatusHighlightState?
+    var pumpStatusHighlightProgress: Double?
     let battery: [OpenAPS_Battery]
     /// Preferred over the stored row: it is what the device just said.
     var reportedBatteryPercent: Int?
@@ -72,6 +73,12 @@ struct PumpView: View {
                 }
                 Text(pumpStatusHighlightMessage).font(.footnote).fontWeight(.bold)
                     .multilineTextAlignment(.center).frame(maxWidth: /*@START_MENU_TOKEN@*/ .infinity/*@END_MENU_TOKEN@*/)
+                // Only a device that counts what it reads has a share to show.
+                if let pumpStatusHighlightProgress {
+                    Text(pumpStatusHighlightProgress, format: .percent.precision(.fractionLength(0)))
+                        .font(.caption2).foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
             }.frame(width: 100)
         } else {
             VStack(alignment: .leading, spacing: 20) {

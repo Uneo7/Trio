@@ -117,6 +117,7 @@ extension Home.RootView {
             timerDate: state.timerDate,
             pumpStatusHighlightMessage: state.pumpStatusHighlightMessage,
             pumpStatusHighlightState: state.pumpStatusHighlightState,
+            pumpStatusHighlightProgress: state.pumpStatusHighlightProgress,
             battery: state.batteryFromPersistence,
             reportedBatteryPercent: state.externalBatteryPercent
         )
