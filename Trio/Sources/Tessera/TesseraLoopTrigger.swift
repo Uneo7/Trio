@@ -19,7 +19,7 @@ final class TesseraLoopTrigger: LoopTriggering {
     }
 
     func pumpDataDidChange() async {
-        debug(.pump, "tessera loop: the pump data changed, asking for a loop")
+        debug(.pump, "tessera loop: the pump data changed")
         onPumpData()
     }
 }

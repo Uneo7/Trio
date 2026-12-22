@@ -79,11 +79,10 @@ final class ServiceAssembly: Assembly {
             return TesseraPumpService(
                 eventStore: r.resolve(TesseraPumpEventStore.self)!,
                 deviceState: r.resolve(TesseraDeviceStateStore.self)!,
+                // A pump write does not ask for a loop. The heartbeat reads the
+                // pump before each loop, which is what the LoopKit drivers give.
                 loop: TesseraLoopTrigger(
                     onGlucose: { _ in
-                        r.resolve(DeviceDataManager.self)?.recommendsLoop.send()
-                    },
-                    onPumpData: {
                         r.resolve(DeviceDataManager.self)?.recommendsLoop.send()
                     }
                 ),
