@@ -52,7 +52,21 @@ enum TesseraDeviceRegistry {
             once: once,
             basalProfile: { storedBasalProfile() },
             waitingLink: { MainActor.assumeIsolated { TesseraLinkInbox.shared.takePending() } },
-            log: { message in TesseraPumpService.log(DeviceLogEntry(.debug, message)) }
+            log: { message in
+                guard keepsInTheJournal(message) else { return }
+                TesseraPumpService.log(DeviceLogEntry(.debug, message))
+            }
         )
+    }
+
+    /// The host writes a line for each radio operation. At about 45 000 lines
+    /// an hour they push the rest of the journal out in a few hours, and a
+    /// person reading the journal reads the ones that carry a meaning.
+    private static func keepsInTheJournal(_ message: String) -> Bool {
+        if message.contains("refused by the host") { return true }
+        if message.hasPrefix("op#") { return false }
+        if message.hasPrefix("idle: ") { return false }
+        if message.hasPrefix("waiting for ") { return false }
+        return true
     }
 }
