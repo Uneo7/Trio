@@ -96,6 +96,8 @@ extension Foundation.Notification.Name {
         let apsManager = resolver.resolve(APSManager.self)!
         let deviceState = resolver.resolve(TesseraDeviceStateStore.self)!
         ServiceAssembly.wirePumpRead(resolver)
+        // The sensor handover. Delete this line with its folder.
+        LegacyHandover.install()
         Task {
             await TesseraLegacyPairing.migrate(descriptors: tesseraPumps.offeredPumps, store: deviceState)
             try? await tesseraPumps.restore()

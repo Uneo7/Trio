@@ -5,6 +5,7 @@ import LoopKit
 import LoopKitUI
 import SwiftDate
 import Swinject
+import TesseraKit
 import UIKit
 
 protocol FetchGlucoseManager: SourceInfoProvider {
@@ -245,6 +246,9 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
 
     @MainActor func deleteGlucoseSource() async {
         await glucoseDevice?.delete()
+        if cgmGlucoseSourceType == .tessera {
+            await TesseraDeviceStateStore().clear(kind: .cgm)
+        }
         cgmManager = nil
         glucoseSource = nil
         settingsManager.settings.cgm = cgmDefaultModel.type
@@ -316,11 +320,16 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
                     glucoseManager: self,
                     deviceLogStore: deviceLogStore
                 )
+            case .tessera:
+                // A Tessera driver pushes its readings through the glucose
+                // seam. Nothing is read on the timer.
+                glucoseSource = nil
             }
         }
 
-        // Only an active plugin CGM with its own BLE connection can wake the app; otherwise the pump must heartbeat
-        let cgmProvidesHeartbeat = cgmGlucoseSourceType == .plugin && (glucoseDevice?.providesHeartbeat ?? false)
+        // Only a CGM with its own BLE connection can wake the app; otherwise the pump must heartbeat
+        let hasOwnRadio = cgmGlucoseSourceType == .plugin || cgmGlucoseSourceType == .tessera
+        let cgmProvidesHeartbeat = hasOwnRadio && (glucoseDevice?.providesHeartbeat ?? false)
         deviceDataManager.updateCGMHeartbeatCapability(providesBLEHeartbeat: cgmProvidesHeartbeat)
     }
 

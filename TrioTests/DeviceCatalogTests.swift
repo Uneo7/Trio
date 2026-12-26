@@ -80,19 +80,28 @@ import UIKit
 
     // MARK: - CGM source mapping
 
-    @Test("Managed CGM entries persist as .plugin, native entries persist as themselves") func testCGMSourceMapping() {
+    @Test("Managed CGM entries persist as .plugin, Tessera as .tessera, native as themselves")  func testCGMSourceMapping() {
+        // A Tessera entry keeps its driver identifier beside the type, as a
+        // manager-backed one does: one type serves every sensor driver.
+        let tessera = Set(TesseraCGMCatalog.entries.map(\.id))
         for entry in DeviceCatalog.cgms {
             if entry.managerType != nil {
                 #expect(entry.cgmType == .plugin, "\(entry.name) is manager-backed so it must persist as .plugin")
                 #expect(entry.id == entry.managerType.flatMap { Self.cgmPluginIdentifiers[String(reflecting: $0)] })
-            } else {
-                #expect(entry.cgmType.rawValue == entry.id, "\(entry.name) id must be its CGMType raw value")
+                continue
             }
+            if tessera.contains(entry.id) {
+                #expect(entry.cgmType == .tessera, "\(entry.name) is a Tessera sensor so it must persist as .tessera")
+                continue
+            }
+            #expect(entry.cgmType.rawValue == entry.id, "\(entry.name) id must be its CGMType raw value")
         }
     }
 
     @Test("Every CGMType case is represented in the catalog") func testAllCGMTypesCovered() {
-        for type in CGMType.allCases where type != .plugin {
+        // A Tessera row comes from a driver this build registers, thus
+        // there is none when no CGM driver is linked.
+        for type in CGMType.allCases where type != .plugin && type != .tessera {
             #expect(
                 DeviceCatalog.cgms.contains { $0.cgmType == type },
                 "CGMType.\(type.rawValue) is missing from the catalog"

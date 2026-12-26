@@ -172,6 +172,24 @@ extension CGMSettings {
                         deleteCGM: state.deleteCGM
                     )
 
+                case .tessera:
+                    if state.settingsManager.settings.cgm == .tessera {
+                        CustomCGMOptionsView(
+                            resolver: self.resolver,
+                            state: state,
+                            cgmCurrent: state.cgmCurrent,
+                            deleteCGM: state.deleteCGM
+                        )
+                    } else {
+                        TesseraSensorSheet(
+                            resolver: resolver,
+                            identifier: state.cgmCurrent.id,
+                            displayName: state.cgmCurrent.displayName,
+                            onAttached: { state.sensorAttached(id: $0) },
+                            onClose: { state.shouldDisplayCGMSetupSheet = false }
+                        )
+                    }
+
                 case .plugin:
                     if let fetchGlucoseManager = state.fetchGlucoseManager,
                        let cgmManager = fetchGlucoseManager.cgmManager,

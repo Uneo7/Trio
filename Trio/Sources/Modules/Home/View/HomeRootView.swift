@@ -354,6 +354,25 @@ extension Home {
                         deleteCGM: state.deleteCGM
                     )
                     .environment(settingsSearchHighlight)
+                case .tessera:
+                    if state.settingsManager.settings.cgm == .tessera {
+                        CGMSettings.CustomCGMOptionsView(
+                            resolver: self.resolver,
+                            state: state.cgmStateModel,
+                            cgmCurrent: state.cgmCurrent,
+                            deleteCGM: state.deleteCGM
+                        )
+                        .environment(settingsSearchHighlight)
+                    } else {
+                        TesseraSensorSheet(
+                            resolver: self.resolver,
+                            identifier: state.cgmCurrent.id,
+                            displayName: state.cgmCurrent.displayName,
+                            onAttached: { state.sensorAttached(id: $0) },
+                            onClose: { state.shouldDisplayCGMSetupSheet = false }
+                        )
+                    }
+
                 case .plugin:
                     if let fetchGlucoseManager = state.fetchGlucoseManager,
                        let cgmManager = fetchGlucoseManager.cgmManager,

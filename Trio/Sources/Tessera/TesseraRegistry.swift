@@ -39,6 +39,27 @@ enum TesseraDeviceRegistry {
 
     static func register(into registry: inout DeviceRegistry) {
         registry.registerPumpKits(host: hostInputs())
+        registry.registerOpenSourceAidSensor(log: { message in
+            guard keepsInTheJournal(message) else { return }
+            TesseraPumpService.log(DeviceLogEntry(.debug, message))
+        })
+    }
+
+    /// The sensors this build can set up. Empty until a CGM driver registers,
+    /// and then the CGM picker shows one row for each.
+    ///
+    /// Read once, after the settings host is installed, as `make()` asks.
+    static let sensorDescriptors: [DeviceDescriptor] = {
+        installSettingsHost()
+        let descriptors = make().cgmDescriptors
+        debug(.cgm, "tessera: \(descriptors.count) sensor driver(s) in this build")
+        return descriptors
+    }()
+
+    /// A sensor driver, restored from `state` when there is one. The setup
+    /// gives the state of the sensor the app adopts.
+    static func makeSensor(identifier: String, state: Data?) async throws -> (any CGMDriver)? {
+        try await make().makeCGM(identifier: identifier, state: state)
     }
 
     /// The few things only the app has. Each kit builds the rest itself, on

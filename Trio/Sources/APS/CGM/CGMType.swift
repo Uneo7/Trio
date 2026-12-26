@@ -7,6 +7,9 @@ enum CGMType: String, JSON, CaseIterable, Identifiable {
     case xdrip
     case simulator
     case plugin
+    /// A sensor that a Tessera driver reads. The driver identifier is kept
+    /// beside it, in `cgmPluginIdentifier`.
+    case tessera
 
     var displayName: String {
         switch self {
@@ -20,6 +23,8 @@ enum CGMType: String, JSON, CaseIterable, Identifiable {
             return String(localized: "Glucose Simulator", comment: "Glucose Simulator CGM type")
         case .plugin:
             return "Plugin CGM"
+        case .tessera:
+            return String(localized: "Sensor", comment: "A sensor that Trio reads itself")
         }
     }
 
@@ -32,7 +37,8 @@ enum CGMType: String, JSON, CaseIterable, Identifiable {
             return URL(string: "xdripswift://")!
         case .simulator:
             return nil
-        case .plugin:
+        case .plugin,
+             .tessera:
             return nil
         }
     }
@@ -61,6 +67,8 @@ enum CGMType: String, JSON, CaseIterable, Identifiable {
             return String(localized: "Glucose Simulator for Demo Only", comment: "Simple simulator")
         case .plugin:
             return String(localized: "Plugin CGM", comment: "Plugin CGM")
+        case .tessera:
+            return String(localized: "Trio reads this sensor", comment: "Subtitle of a sensor Trio reads itself")
         }
     }
 }
