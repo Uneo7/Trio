@@ -80,7 +80,7 @@ import UIKit
 
     // MARK: - CGM source mapping
 
-    @Test("Managed CGM entries persist as .plugin, Tessera as .tessera, native as themselves")  func testCGMSourceMapping() {
+    @Test("Managed CGM entries persist as .plugin, Tessera as .tessera, native as themselves") func testCGMSourceMapping() {
         // A Tessera entry keeps its driver identifier beside the type, as a
         // manager-backed one does: one type serves every sensor driver.
         let tessera = Set(TesseraCGMCatalog.entries.map(\.id))

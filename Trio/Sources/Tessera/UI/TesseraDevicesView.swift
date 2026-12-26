@@ -38,6 +38,10 @@ struct TesseraDevicesView: View {
     @State private var hasNoSetup = false
     @State private var artwork: [String: DeviceArtwork] = [:]
     @State private var attachedIdentifier: String?
+    /// The sensors this build can set up, minus the one that already reads
+    /// the glucose.
+    @State private var offeredSensors: [DeviceDescriptor] = []
+    @State private var sensorSetup: DeviceDescriptor?
     /// The settings that belong to Tessera and to no device, so a person
     /// with two pumps answers once.
     @State private var tessera = DeviceSettingsModel(device: TesseraAppSettings())
@@ -68,10 +72,19 @@ struct TesseraDevicesView: View {
                     .buttonStyle(.plain)
                     .listRowBackground(Color.chart)
                 }
+                ForEach(offeredSensors, id: \.identifier) { descriptor in
+                    Button {
+                        sensorSetup = descriptor
+                    } label: {
+                        DeviceRow(name: descriptor.displayName, artwork: artwork[descriptor.identifier])
+                    }
+                    .buttonStyle(.plain)
+                    .listRowBackground(Color.chart)
+                }
             } header: {
                 Text("Add a device", comment: "Header above the devices this build can set up")
             } footer: {
-                if offered.isEmpty {
+                if offered.isEmpty, offeredSensors.isEmpty {
                     Text("No device runs on Tessera yet.")
                 } else if hasNoSetup {
                     Text(
@@ -96,6 +109,21 @@ struct TesseraDevicesView: View {
                 }
             }
         }
+        .sheet(isPresented: Binding(get: { sensorSetup != nil }, set: { if !$0 { sensorSetup = nil } })) {
+            if let descriptor = sensorSetup {
+                TesseraSensorSheet(
+                    resolver: resolver,
+                    identifier: descriptor.identifier,
+                    displayName: descriptor.displayName,
+                    onAttached: { id in
+                        CGMSettings.StateModel.shared.sensorAttached(id: id)
+                        sensorSetup = nil
+                        Task { await load() }
+                    },
+                    onClose: { sensorSetup = nil }
+                )
+            }
+        }
     }
 
     /// The list of devices a build offers grows with every driver, so it
@@ -109,7 +137,14 @@ struct TesseraDevicesView: View {
         resolver.resolve(TesseraPumpService.self)
     }
 
+    private var settings: TrioSettings? {
+        resolver.resolve(SettingsManager.self)?.settings
+    }
+
     private func load() async {
+        offeredSensors = TesseraDeviceRegistry.sensorDescriptors.filter {
+            $0.identifier != settings?.cgmPluginIdentifier
+        }
         guard let service else { return }
         offered = service.offeredPumps
         for descriptor in offered where artwork[descriptor.identifier] == nil {
