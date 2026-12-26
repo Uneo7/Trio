@@ -1,99 +1,100 @@
 import SwiftUI
+import TesseraKit
+import TesseraUI
 
 /// Offers the sensor that the previous CGM stack paired, before any step of
 /// the setup. Shown only for a sensor that still runs.
+///
+/// It is drawn as a setup step of Tessera: the statement, then the rows.
 struct LegacySensorHandoverView: View {
     let offer: LegacySensorOffer
+    /// The driver that reads the sensor, for the picture its kit ships.
+    let driverIdentifier: String
     let onAdopt: (Data) -> Void
     let onNewSensor: () -> Void
 
+    @State private var artwork: DeviceArtwork?
+    @State private var isAdopting = false
     @State private var cannotAdopt = false
 
     var body: some View {
-        List {
-            Section {
-                row(
-                    title: String(localized: "Sensor number", comment: "The number printed on the sensor"),
-                    value: offer.serial
-                )
-                row(
-                    title: String(localized: "In use for", comment: "How long the sensor has run"),
-                    value: Self.age(from: offer.startedAt, to: Date())
-                )
-                row(
-                    title: String(localized: "Ends", comment: "When the sensor stops"),
-                    value: offer.endsAt.formatted(date: .abbreviated, time: .shortened)
-                )
-            } header: {
-                Text("This phone has a sensor that still runs.", comment: "Header of the sensor handover screen")
-            }
-            .listRowBackground(Color.chart)
+        VStack(spacing: 0) {
+            Text(
+                "Trio reads the sensor you wear now. You do not scan it, and Trio sends nothing to the sensor. The app that reads it now gets no more readings.",
+                comment: "What the sensor handover does"
+            )
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal)
+            .padding(.top)
 
-            Section {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Trio reads the same sensor.", comment: "Handover explanation")
-                    Text("Trio sends nothing to the sensor.", comment: "Handover explanation")
-                    Text("You do not have to scan the sensor.", comment: "Handover explanation")
-                    Text(
-                        "The app that read this sensor before gets no more readings.",
-                        comment: "Handover explanation"
-                    )
+            List {
+                if let artwork {
+                    Section {
+                        DeviceArtworkView(artwork: artwork)
+                            .frame(maxWidth: .infinity)
+                            .listRowBackground(Color.clear)
+                    }
                 }
-                .font(.footnote)
-                .foregroundStyle(Color.secondary)
-                .padding(.vertical, 4)
-            }
-            .listRowBackground(Color.chart)
 
-            if cannotAdopt {
                 Section {
-                    Text(
-                        "Trio cannot keep this sensor. Set up a new sensor.",
-                        comment: "Shown when the handover fails"
-                    )
-                    .foregroundStyle(Color.critical)
+                    LabeledContent(
+                        String(localized: "Sensor number", comment: "The number printed on the sensor")
+                    ) { Text(offer.serial) }
+                    LabeledContent(
+                        String(localized: "In use for", comment: "How long the sensor has run")
+                    ) { Text(Self.age(from: offer.startedAt, to: Date())) }
+                    LabeledContent(
+                        String(localized: "Ends", comment: "When the sensor stops")
+                    ) { Text(offer.endsAt.formatted(date: .abbreviated, time: .shortened)) }
+                }
+                .listRowBackground(Color.chart)
+
+                Section {
+                    Button {
+                        isAdopting = true
+                        Task { await adopt() }
+                    } label: {
+                        HStack {
+                            Text("Use this sensor", comment: "Keeps the sensor the previous app paired")
+                            Spacer()
+                            if isAdopting { ProgressView().controlSize(.small) }
+                        }
+                    }
+                    .disabled(isAdopting)
+
+                    Button(role: .cancel) {
+                        info(.cgm, "legacy handover: the person sets up a new sensor")
+                        onNewSensor()
+                    } label: {
+                        Text("Set up a new sensor", comment: "Skips the handover")
+                    }
+                    .disabled(isAdopting)
+                } footer: {
+                    if cannotAdopt {
+                        Text(
+                            "Trio cannot keep this sensor. Set up a new sensor.",
+                            comment: "Shown when the handover fails"
+                        )
+                        .foregroundStyle(Color.critical)
+                    }
                 }
                 .listRowBackground(Color.chart)
             }
-
-            Section {
-                Button {
-                    Task { await adopt() }
-                } label: {
-                    Text("Use this sensor", comment: "Keeps the sensor the previous app paired")
-                        .frame(maxWidth: .infinity, alignment: .center)
-                }
-                .buttonStyle(.borderedProminent)
-
-                Button(role: .cancel) {
-                    info(.cgm, "legacy handover: the person sets up a new sensor")
-                    onNewSensor()
-                } label: {
-                    Text("Set up a new sensor", comment: "Skips the handover")
-                        .frame(maxWidth: .infinity, alignment: .center)
-                }
-            }
-            .listRowBackground(Color.clear)
         }
-        .navigationTitle(Text("Keep this sensor", comment: "Title of the sensor handover screen"))
+        .navigationTitle(Text("Your sensor", comment: "Title of the sensor handover screen"))
         .navigationBarTitleDisplayMode(.inline)
         .tesseraChrome()
+        .task { artwork = await TesseraDeviceRegistry.artwork(for: driverIdentifier) }
     }
 
     private func adopt() async {
         guard let state = await LegacyHandover.credential(for: offer) else {
+            isAdopting = false
             cannotAdopt = true
             return
         }
         onAdopt(state)
-    }
-
-    private func row(title: String, value: String) -> some View {
-        HStack {
-            Text(title)
-            Spacer()
-            Text(value).foregroundStyle(Color.secondary)
-        }
     }
 
     /// Days and hours, as a person counts them.

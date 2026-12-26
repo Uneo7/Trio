@@ -56,6 +56,7 @@ enum LegacyHandover {
     /// attaches the sensor with it, and only then switches the source.
     /// - Parameter onNewSensor: the person wants a new sensor instead.
     @MainActor static func screen(
+        driverIdentifier: String,
         onAdopt: @escaping (Data) -> Void,
         onNewSensor: @escaping () -> Void
     ) -> AnyView? {
@@ -64,7 +65,12 @@ enum LegacyHandover {
             return nil
         }
         guard let offer = offer() else { return nil }
-        return AnyView(LegacySensorHandoverView(offer: offer, onAdopt: onAdopt, onNewSensor: onNewSensor))
+        return AnyView(LegacySensorHandoverView(
+            offer: offer,
+            driverIdentifier: driverIdentifier,
+            onAdopt: onAdopt,
+            onNewSensor: onNewSensor
+        ))
     }
 
     /// The sensor this phone can hand over, or nil. A sensor that ended is

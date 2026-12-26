@@ -58,6 +58,7 @@ struct TesseraSensorSheet: View {
     private func start() async {
         guard case .loading = phase else { return }
         let screen = LegacyHandover.screen(
+            driverIdentifier: identifier,
             onAdopt: { state in Task { await attach(state: state) } },
             onNewSensor: { Task { await startSetup() } }
         )
