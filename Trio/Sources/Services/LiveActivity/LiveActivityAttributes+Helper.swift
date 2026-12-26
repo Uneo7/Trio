@@ -123,3 +123,49 @@ extension LiveActivityAttributes.ContentState {
         )
     }
 }
+
+extension LiveActivityAttributes.ContentState {
+    /// The same reading, without what is drawn from it. `Activity.request`
+    /// refuses a payload past its own size, and the chart and the forecasts
+    /// are all of that size.
+    var withoutDrawing: Self {
+        LiveActivityAttributes.ContentState(
+            unit: unit,
+            bg: bg,
+            glucose: glucose,
+            direction: direction,
+            change: change,
+            date: date,
+            highGlucose: highGlucose,
+            lowGlucose: lowGlucose,
+            target: target,
+            glucoseColorScheme: glucoseColorScheme,
+            useDetailedViewIOS: useDetailedViewIOS,
+            useDetailedViewWatchOS: useDetailedViewWatchOS,
+            simpleViewStyle: simpleViewStyle,
+            detailedViewState: LiveActivityAttributes.ContentAdditionalState(
+                chart: [],
+                rotationDegrees: detailedViewState.rotationDegrees,
+                cob: detailedViewState.cob,
+                iob: detailedViewState.iob,
+                tdd: detailedViewState.tdd,
+                isOverrideActive: detailedViewState.isOverrideActive,
+                overrideName: detailedViewState.overrideName,
+                overrideDate: detailedViewState.overrideDate,
+                overrideDuration: detailedViewState.overrideDuration,
+                overrideTarget: detailedViewState.overrideTarget,
+                isTempTargetActive: detailedViewState.isTempTargetActive,
+                tempTargetName: detailedViewState.tempTargetName,
+                tempTargetDate: detailedViewState.tempTargetDate,
+                tempTargetDuration: detailedViewState.tempTargetDuration,
+                tempTargetTarget: detailedViewState.tempTargetTarget,
+                widgetItems: detailedViewState.widgetItems,
+                minForecast: [],
+                maxForecast: [],
+                forecastLines: [],
+                forecastDisplayType: detailedViewState.forecastDisplayType
+            ),
+            isInitialState: false
+        )
+    }
+}

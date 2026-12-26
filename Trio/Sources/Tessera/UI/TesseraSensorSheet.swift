@@ -1,6 +1,7 @@
 import SwiftUI
 import Swinject
 import TesseraKit
+import TesseraTrio
 import TesseraUI
 
 /// Sets up a sensor that a Tessera driver reads.
@@ -20,11 +21,15 @@ struct TesseraSensorSheet: View {
     private enum Phase {
         case loading
         case handover(AnyView)
+        /// Trio already reads a sensor. A person who opens this screen sees
+        /// which one before anything replaces it.
+        case running(serial: String, startedAt: Date, endsAt: Date)
         case setup(DeviceSetupModel)
         case noSetup
     }
 
     @State private var phase: Phase = .loading
+    @State private var artwork: DeviceArtwork?
 
     var body: some View {
         NavigationStack {
@@ -34,22 +39,48 @@ struct TesseraSensorSheet: View {
                     ProgressView()
                 case let .handover(screen):
                     screen
+                case let .running(serial, startedAt, endsAt):
+                    SensorOfferView(
+                        driverIdentifier: identifier,
+                        serial: serial,
+                        startedAt: startedAt,
+                        endsAt: endsAt,
+                        keepLabel: String(
+                            localized: "Keep reading this sensor",
+                            comment: "Leaves the running sensor in place"
+                        ),
+                        isWorking: false,
+                        onKeep: onClose,
+                        newLabel: String(
+                            localized: "Replace it with a new sensor",
+                            comment: "Starts the setup of another sensor"
+                        ),
+                        newIsDestructive: true,
+                        onNew: { Task { await startSetup() } }
+                    )
                 case let .setup(model):
-                    DeviceSetupFlowView(model: model, inbox: TesseraLinkInbox.shared)
-                        .tesseraChrome()
+                    DeviceSetupFlowView(
+                        model: model,
+                        inbox: TesseraLinkInbox.shared,
+                        artwork: artwork
+                    )
+                    .tesseraChrome()
                 case .noSetup:
                     Text("This build has no setup for this sensor.", comment: "Shown when a driver states no step")
                         .padding()
                 }
             }
-            .navigationTitle(displayName)
+            .navigationTitle(Text("Add a sensor", comment: "Title of the sensor setup sheet"))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(String(localized: "Done", comment: "Closes the sensor setup"), action: onClose)
                 }
             }
         }
-        .task { await start() }
+        .task {
+            artwork = await TesseraDeviceRegistry.artwork(for: identifier)
+            await start()
+        }
     }
 
     /// The handover reads what the previous stack stored. It runs before any
@@ -57,6 +88,11 @@ struct TesseraSensorSheet: View {
     /// that store.
     private func start() async {
         guard case .loading = phase else { return }
+        // What Trio reads now comes before what it could read next.
+        if let running = await runningSensor() {
+            phase = .running(serial: running.0, startedAt: running.1, endsAt: running.2)
+            return
+        }
         let screen = LegacyHandover.screen(
             driverIdentifier: identifier,
             onAdopt: { state in Task { await attach(state: state) } },
@@ -67,6 +103,19 @@ struct TesseraSensorSheet: View {
             return
         }
         phase = .handover(screen)
+    }
+
+    /// The sensor Trio reads now, when it reads one and knows enough about
+    /// it to name it.
+    private func runningSensor() async -> (String, Date, Date)? {
+        guard let service = resolver.resolve(TesseraSensorService.self),
+              let driver = await service.settings as? TesseraCgmDriver,
+              let info = await driver.sensor(),
+              let serial = info.serial,
+              let startedAt = info.activatedAt,
+              let endsAt = info.expiresAt
+        else { return nil }
+        return (serial, startedAt, endsAt)
     }
 
     private func startSetup() async {
@@ -88,6 +137,7 @@ struct TesseraSensorSheet: View {
     private func attach(state: Data?) async {
         let store = resolver.resolve(TesseraDeviceStateStore.self) ?? TesseraDeviceStateStore()
         await store.save(state, forDevice: identifier, kind: .cgm)
+        await resolver.resolve(TesseraSensorService.self)?.attach(identifier: identifier, state: state)
         info(.cgm, "tessera sensor: \(identifier) is attached")
         onAttached(identifier)
     }

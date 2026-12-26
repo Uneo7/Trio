@@ -368,12 +368,9 @@ extension DeviceCatalog {
     /// The same list as plain identifiers, for a path that must not import LoopKit.
     static let allowedInsulinIdentifiers: [String] = defaultAllowedInsulinTypes.map(\.identifier)
 
-    /// Every CGM the picker offers. The Tessera rows come from the drivers
-    /// this build registers, so there is none until a driver lands.
-    static let cgms: [CGMCatalogEntry] = loopKitCGMs + TesseraCGMCatalog.entries
-
     /// Order here is the order shown in the picker, within each manufacturer section.
-    static let loopKitCGMs: [CGMCatalogEntry] = [
+    /// A Tessera sensor is not here: it is offered on the Tessera page.
+    static let cgms: [CGMCatalogEntry] = [
         CGMCatalogEntry(.native(.none), manufacturer: .otherSources),
 
         // Both Libre names carry their variants inline, matching the titles the driver authors chose upstream.

@@ -4,25 +4,6 @@ import TesseraKit
 import TesseraTrio
 import TesseraUI
 
-/// One row for every device, whether it runs or can be added.
-private struct DeviceRow: View {
-    let name: String
-    let artwork: DeviceArtwork?
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Group {
-                if let artwork {
-                    DeviceArtworkView(artwork: artwork, height: 44)
-                }
-            }
-            .frame(width: 44, height: 44)
-            Text(name)
-            Spacer()
-        }
-    }
-}
-
 struct TesseraDevicesView: View {
     let resolver: Resolver
 
@@ -35,6 +16,9 @@ struct TesseraDevicesView: View {
     @State private var model: DeviceSettingsModel?
     @State private var offered: [DeviceDescriptor] = []
     @State private var setup: DeviceSetupModel?
+    /// The name of the device the setup runs for. It titles the sheet, and
+    /// it does not change as the steps go by.
+    @State private var setupName: String = ""
     @State private var hasNoSetup = false
     @State private var artwork: [String: DeviceArtwork] = [:]
     @State private var attachedIdentifier: String?
@@ -42,21 +26,42 @@ struct TesseraDevicesView: View {
     /// the glucose.
     @State private var offeredSensors: [DeviceDescriptor] = []
     @State private var sensorSetup: DeviceDescriptor?
+    @State private var sensor: DeviceSettingsModel?
+    @State private var sensorDescriptor: DeviceDescriptor?
     /// The settings that belong to Tessera and to no device, so a person
     /// with two pumps answers once.
     @State private var tessera = DeviceSettingsModel(device: TesseraAppSettings())
 
     var body: some View {
         List {
-            if let model {
+            if model != nil || sensor != nil {
                 Section {
-                    NavigationLink {
-                        DeviceSettingsPageView(model: model, onClose: closeSettings)
-                            .tesseraChrome()
-                    } label: {
-                        DeviceRow(name: model.page.title ?? attachedName, artwork: model.artwork)
+                    if let model {
+                        NavigationLink {
+                            DeviceSettingsPageView(model: model, onClose: closeSettings)
+                                .tesseraChrome()
+                        } label: {
+                            DeviceRowLabel(name: model.page.title ?? attachedName) {
+                                if let artwork = model.artwork {
+                                    DeviceRowLabel<EmptyView>.picture(artwork)
+                                }
+                            }
+                        }
+                        .listRowBackground(Color.chart)
                     }
-                    .listRowBackground(Color.chart)
+                    if let sensor {
+                        NavigationLink {
+                            DeviceSettingsPageView(model: sensor, onClose: closeSettings)
+                                .tesseraChrome()
+                        } label: {
+                            DeviceRowLabel(name: sensor.page.title ?? sensorDescriptor?.displayName ?? "") {
+                                if let artwork = sensor.artwork {
+                                    DeviceRowLabel<EmptyView>.picture(artwork)
+                                }
+                            }
+                        }
+                        .listRowBackground(Color.chart)
+                    }
                 } header: {
                     Text("Active devices", comment: "Header above the devices that are set up and running")
                 }
@@ -67,7 +72,7 @@ struct TesseraDevicesView: View {
                     Button {
                         Task { await startSetup(descriptor) }
                     } label: {
-                        DeviceRow(name: descriptor.displayName, artwork: artwork[descriptor.identifier])
+                        row(for: descriptor)
                     }
                     .buttonStyle(.plain)
                     .listRowBackground(Color.chart)
@@ -76,7 +81,7 @@ struct TesseraDevicesView: View {
                     Button {
                         sensorSetup = descriptor
                     } label: {
-                        DeviceRow(name: descriptor.displayName, artwork: artwork[descriptor.identifier])
+                        row(for: descriptor)
                     }
                     .buttonStyle(.plain)
                     .listRowBackground(Color.chart)
@@ -105,6 +110,7 @@ struct TesseraDevicesView: View {
             if let setup {
                 NavigationStack {
                     DeviceSetupFlowView(model: setup, inbox: TesseraLinkInbox.shared)
+                        .navigationTitle(setupName)
                         .tesseraChrome()
                 }
             }
@@ -129,6 +135,14 @@ struct TesseraDevicesView: View {
     /// The list of devices a build offers grows with every driver, so it
     /// is searchable. A device that already runs is not offered again.
 
+    private func row(for descriptor: DeviceDescriptor) -> some View {
+        DeviceRowLabel(name: descriptor.displayName, leadsOn: true) {
+            if let picture = artwork[descriptor.identifier] {
+                DeviceRowLabel<EmptyView>.picture(picture)
+            }
+        }
+    }
+
     private var attachedName: String {
         offered.first { $0.identifier == attachedIdentifier }?.displayName ?? ""
     }
@@ -137,17 +151,30 @@ struct TesseraDevicesView: View {
         resolver.resolve(TesseraPumpService.self)
     }
 
-    private var settings: TrioSettings? {
-        resolver.resolve(SettingsManager.self)?.settings
+    private var sensorService: TesseraSensorService? {
+        resolver.resolve(TesseraSensorService.self)
+    }
+
+    /// The sensor that runs goes under the active devices, and every sensor
+    /// this build can set up stays offered.
+    private func loadSensor() async {
+        guard let sensorService else { return }
+        let running = await sensorService.descriptor
+        sensorDescriptor = running
+        offeredSensors = sensorService.offeredSensors
+        for descriptor in offeredSensors where artwork[descriptor.identifier] == nil {
+            artwork[descriptor.identifier] = await sensorService.artwork(for: descriptor.identifier)
+        }
+        guard sensor == nil, let device = await sensorService.settings, let running else { return }
+        let model = DeviceSettingsModel(device: device, artwork: artwork[running.identifier])
+        // The row reads the page's title, and the page is empty until the
+        // device fills it.
+        await model.load()
+        sensor = model
     }
 
     private func load() async {
-        offeredSensors = TesseraDeviceRegistry.sensorDescriptors.filter {
-            $0.identifier != settings?.cgmPluginIdentifier
-        }
-        for descriptor in offeredSensors where artwork[descriptor.identifier] == nil {
-            artwork[descriptor.identifier] = await TesseraDeviceRegistry.artwork(for: descriptor.identifier)
-        }
+        await loadSensor()
         guard let service else { return }
         offered = service.offeredPumps
         for descriptor in offered where artwork[descriptor.identifier] == nil {
@@ -184,6 +211,7 @@ struct TesseraDevicesView: View {
             return
         }
         hasNoSetup = false
+        setupName = descriptor.displayName
         setup = model
     }
 }

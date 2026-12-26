@@ -22,6 +22,9 @@ protocol FetchGlucoseManager: SourceInfoProvider {
     /// The attached sensor, whichever stack drives it. Nil when no stack has
     /// one.
     var glucoseDevice: (any GlucoseSensing)? { get }
+    /// The seam now holds another sensor. A path that reports itself
+    /// attached after the source was set would otherwise never be heard.
+    func rebindGlucoseDevice()
     var cgmGlucoseSourceType: CGMType { get set }
     var cgmGlucosePluginId: String { get }
     var settingsManager: SettingsManager! { get }
@@ -86,9 +89,22 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
 
     var glucoseDevice: (any GlucoseSensing)? { sensingRouter.current }
 
+    func rebindGlucoseDevice() {
+        DispatchQueue.main.async { [weak self] in self?.subscribeToReadings() }
+    }
+
     private func subscribeToReadings() {
-        readingsSubscription = glucoseDevice?.readings
-            .sink { [weak self] glucose in self?.storeReadings(glucose) }
+        guard let device = glucoseDevice else {
+            readingsSubscription = nil
+            warning(.cgm, "glucose seam: no path reports a sensor, nothing is listening for readings")
+            return
+        }
+        info(.cgm, "glucose seam: listening to \(type(of: device))")
+        readingsSubscription = device.readings
+            .sink { [weak self] glucose in
+                info(.cgm, "glucose seam: \(glucose.count) reading(s) arrive from the sensor")
+                self?.storeReadings(glucose)
+            }
     }
 
     private lazy var simulatorSource = GlucoseSimulatorSource()
@@ -108,6 +124,7 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
     init(resolver: Resolver) {
         injectServices(resolver)
         sensingRouter = GlucoseSensingRouter(paths: [
+            { resolver.resolve(TesseraGlucoseSensing.self) },
             { [weak self] in self?.loopKitSensing }
         ])
         // init at the start of the app
@@ -130,6 +147,9 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
                 if let glucoseSource = self.glucoseSource {
                     return glucoseSource.fetch(self.timer).eraseToAnyPublisher()
                 } else {
+                    // A sensor that pushes gives its readings on the seam, not
+                    // here. The timer still asks it for what it holds.
+                    Task { await self.glucoseDevice?.refresh() }
                     return Empty(completeImmediately: false).eraseToAnyPublisher()
                 }
             }
@@ -176,12 +196,14 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
     private func storeReadings(_ newGlucose: [BloodGlucose]) {
         glucoseStoreAndHeartLock.wait()
         let syncDate = glucoseStorage.syncDate()
+        info(.cgm, "glucose seam: storing \(newGlucose.count) reading(s), the store holds up to \(syncDate)")
         Task {
             do {
                 try await glucoseStoreAndHeartDecision(
                     syncDate: syncDate,
                     glucose: newGlucose
                 )
+                info(.cgm, "glucose seam: \(newGlucose.count) reading(s) went through the store")
             } catch {
                 warning(.cgm, "Storing glucose from the CGM failed", error: error)
             }
@@ -246,9 +268,6 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
 
     @MainActor func deleteGlucoseSource() async {
         await glucoseDevice?.delete()
-        if cgmGlucoseSourceType == .tessera {
-            await TesseraDeviceStateStore().clear(kind: .cgm)
-        }
         cgmManager = nil
         glucoseSource = nil
         settingsManager.settings.cgm = cgmDefaultModel.type
@@ -288,6 +307,9 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
 
         self.cgmGlucoseSourceType = cgmGlucoseSourceType
         self.cgmGlucosePluginId = cgmGlucosePluginId
+        // The seam may now hold another sensor. The readings of the one
+        // before it must not keep arriving.
+        subscribeToReadings()
 
         // if not plugin, manager is not changed and stay with the "old" value if the user come back to previous cgmtype
         // if plugin, if the same pluginID, no change required because the manager is available

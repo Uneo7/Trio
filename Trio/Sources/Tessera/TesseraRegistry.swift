@@ -40,8 +40,9 @@ enum TesseraDeviceRegistry {
 
     static func register(into registry: inout DeviceRegistry) {
         registry.registerPumpKits(host: hostInputs())
+        // The sensor speaks a few times an hour, not a few times a second,
+        // so its whole transcript fits in the journal.
         registry.registerCgmKits(log: { message in
-            guard keepsInTheJournal(message) else { return }
             TesseraPumpService.log(DeviceLogEntry(.debug, message))
         })
     }
@@ -78,7 +79,10 @@ enum TesseraDeviceRegistry {
             sessionLinkScheme: scheme,
             once: once,
             basalProfile: { storedBasalProfile() },
-            waitingLink: { MainActor.assumeIsolated { TesseraLinkInbox.shared.takePending() } },
+            // The inbox lives on the main actor. A caller on any other one
+            // must hop to it: swearing it is already there is how a kit set
+            // up from its own actor brings the app down.
+            waitingLink: { await MainActor.run { TesseraLinkInbox.shared.takePending() } },
             log: { message in
                 guard keepsInTheJournal(message) else { return }
                 TesseraPumpService.log(DeviceLogEntry(.debug, message))

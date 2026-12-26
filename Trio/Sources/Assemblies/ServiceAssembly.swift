@@ -101,6 +101,32 @@ final class ServiceAssembly: Assembly {
                 }
             )
         }.inObjectScope(.container)
+        container.register(TesseraGlucoseSensing.self) { r in
+            TesseraGlucoseSensing(service: { r.resolve(TesseraSensorService.self) })
+        }.inObjectScope(.container)
+        container.register(TesseraSensorService.self) { r in
+            TesseraDeviceRegistry.installSettingsHost()
+            let sensing = { r.resolve(TesseraGlucoseSensing.self) }
+            return TesseraSensorService(
+                deviceState: r.resolve(TesseraDeviceStateStore.self)!,
+                store: TesseraReadingRelay(
+                    subject: { sensing()?.subject },
+                    latest: { r.resolve(GlucoseStorage.self)?.syncDate() }
+                ),
+                // The app stores the readings through the seam, and the loop
+                // runs on what it stored.
+                loop: TesseraLoopTrigger(
+                    onGlucose: { _ in
+                        r.resolve(DeviceDataManager.self)?.recommendsLoop.send()
+                    }
+                ),
+                alerts: TesseraAlertPresenter(alerts: { r.resolve(TrioAlertManager.self) }),
+                onAttachmentChange: { attachment in
+                    sensing()?.setAttachment(attachment)
+                    r.resolve(FetchGlucoseManager.self)?.rebindGlucoseDevice()
+                }
+            )
+        }.inObjectScope(.container)
     }
 
     static func wirePumpRead(_ r: Resolver) {

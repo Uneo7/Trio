@@ -91,8 +91,10 @@ extension Foundation.Notification.Name {
         // seeded DeviceAlertsStore in place before re-presenting alerts.
         resolver.resolve(TrioAlertManager.self)!.replayUnacknowledgedAlerts()
 
-        // Restores the pump on the TesseraKit path, if this build has a driver for it.
+        // Restores the pump and the sensor on the TesseraKit path, if this
+        // build has a driver for them.
         let tesseraPumps = resolver.resolve(TesseraPumpService.self)!
+        let tesseraSensors = resolver.resolve(TesseraSensorService.self)!
         let apsManager = resolver.resolve(APSManager.self)!
         let deviceState = resolver.resolve(TesseraDeviceStateStore.self)!
         ServiceAssembly.wirePumpRead(resolver)
@@ -101,6 +103,7 @@ extension Foundation.Notification.Name {
         Task {
             await TesseraLegacyPairing.migrate(descriptors: tesseraPumps.offeredPumps, store: deviceState)
             try? await tesseraPumps.restore()
+            await tesseraSensors.restore()
             await apsManager.refreshPumpPath()
         }
 

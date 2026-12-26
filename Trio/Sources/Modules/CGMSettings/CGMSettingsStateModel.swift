@@ -76,9 +76,10 @@ extension CGMSettings {
                     // no more type of plugin available - fallback to default model
                     cgmCurrent = cgmDefaultModel
                 }
+            // A Tessera sensor belongs to the Tessera page. This page shows
+            // none of it.
             case .tessera:
-                cgmCurrent = TesseraCGMCatalog.entry(id: settingsManager.settings.cgmPluginIdentifier)
-                    .map(CGMModel.init) ?? cgmDefaultModel
+                cgmCurrent = cgmDefaultModel
             default:
                 cgmCurrent = CGMModel(
                     id: settingsManager.settings.cgm.id,
@@ -108,11 +109,7 @@ extension CGMSettings {
         func addCGM(cgm: CGMModel) {
             cgmCurrent = cgm
             switch cgm.type {
-            case .plugin,
-                 // A sensor becomes the source when its setup is done. The
-                 // switch erases what the previous stack stored, and the
-                 // handover reads that store first.
-                 .tessera:
+            case .plugin:
                 // Not toggle(): addCGM is now invoked from a sheet's onDismiss, where a stale true would close
                 // the setup sheet instead of opening it.
                 shouldDisplayCGMSetupSheet = true
@@ -131,10 +128,8 @@ extension CGMSettings {
         /// The sensor is set up and attached. The app switches to it now,
         /// and not before.
         func sensorAttached(id: String) {
-            if let entry = TesseraCGMCatalog.entry(id: id) {
-                cgmCurrent = CGMModel(entry)
-            }
             info(.cgm, "sensor \(id) is now the glucose source")
+            cgmCurrent = cgmDefaultModel
             settingsManager.settings.cgm = .tessera
             settingsManager.settings.cgmPluginIdentifier = id
             fetchGlucoseManager.updateGlucoseSource(cgmGlucoseSourceType: .tessera, cgmGlucosePluginId: id)

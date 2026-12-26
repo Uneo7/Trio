@@ -283,63 +283,26 @@ final class LiveActivityData: ObservableObject {
         } else {
             // ... Activity is newly created ...
             do {
-                let expired = ActivityContent(
-                    state: LiveActivityAttributes
-                        .ContentState(
-                            unit: settings.units.rawValue,
-                            bg: "--",
-                            glucose: nil,
-                            direction: nil,
-                            change: "--",
-                            date: Date.now,
-                            highGlucose: settings.high,
-                            lowGlucose: settings.low,
-                            target: data.determination?.target ?? 100 as Decimal,
-                            glucoseColorScheme: settings.glucoseColorScheme.rawValue,
-                            useDetailedViewIOS: false,
-                            useDetailedViewWatchOS: false,
-                            simpleViewStyle: LiveActivityAttributes.SimpleViewStyle(settings: settings),
-                            detailedViewState: LiveActivityAttributes.ContentAdditionalState(
-                                chart: [],
-                                rotationDegrees: 0,
-                                cob: 0,
-                                iob: 0,
-                                tdd: 0,
-                                isOverrideActive: false,
-                                overrideName: "",
-                                overrideDate: Date.now,
-                                overrideDuration: 0,
-                                overrideTarget: 0,
-                                isTempTargetActive: false,
-                                tempTargetName: "",
-                                tempTargetDate: Date.now,
-                                tempTargetDuration: 0,
-                                tempTargetTarget: 0,
-                                widgetItems: [],
-                                minForecast: [],
-                                maxForecast: [],
-                                forecastLines: [],
-                                forecastDisplayType: ForecastDisplayType.cone.rawValue
-                            ),
-                            isInitialState: true
-                        ),
-                    staleDate: Date.now.addingTimeInterval(60)
-                )
-
+                // ActivityKit caps what a request may carry, and the chart
+                // and the forecasts go past it. The activity is born on the
+                // figures alone, which fit, and the update that follows adds
+                // the drawing. The figures are the real ones: a placeholder
+                // here is what the person reads until that update lands.
                 let activity = try Activity.request(
                     attributes: LiveActivityAttributes(startDate: Date.now),
-                    content: expired,
+                    content: ActivityContent(
+                        state: state.withoutDrawing,
+                        staleDate: min(state.date ?? Date.now, Date.now).addingTimeInterval(360)
+                    ),
                     pushType: nil
                 )
                 currentActivity = ActiveActivity(activity: activity)
                 info(.liveActivity, "Started Live Activity \(activity.id)")
 
-                // Update the newly created activity with actual data
-                let updateContent = ActivityContent(
+                await activity.update(ActivityContent(
                     state: state,
-                    staleDate: Date.now.addingTimeInterval(5 * 60)
-                )
-                await activity.update(updateContent)
+                    staleDate: min(state.date ?? Date.now, Date.now).addingTimeInterval(360)
+                ))
                 debug(.liveActivity, "Set initial content for Live Activity \(activity.id)")
             } catch {
                 warning(.liveActivity, "Starting Live Activity failed, will retry on next update", error: error)
