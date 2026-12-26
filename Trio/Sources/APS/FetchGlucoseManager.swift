@@ -18,6 +18,9 @@ protocol FetchGlucoseManager: SourceInfoProvider {
     func startCGMSensorSession(startedAt: Date)
     var glucoseSource: GlucoseSource? { get }
     var cgmManager: CGMManagerUI? { get }
+    /// The attached sensor, whichever stack drives it. Nil when no stack has
+    /// one.
+    var glucoseDevice: (any GlucoseSensing)? { get }
     var cgmGlucoseSourceType: CGMType { get set }
     var cgmGlucosePluginId: String { get }
     var settingsManager: SettingsManager! { get }
@@ -63,10 +66,29 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
         didSet {
             rawCGMManager = cgmManager?.rawValue
             UserDefaults.standard.clearLegacyCGMManagerRawValue()
+            loopKitSensing = cgmManager.map { LoopKitGlucoseSensing($0) }
         }
     }
 
     @PersistedProperty(key: "CGMManagerState") var rawCGMManager: CGMManager.RawValue?
+
+    private var loopKitSensing: LoopKitGlucoseSensing? {
+        didSet { subscribeToReadings() }
+    }
+
+    private var readingsSubscription: AnyCancellable?
+
+    /// The seam. The app reads the sensor through this, not through a stack.
+    ///
+    /// A second stack registers a path in `init`. The first attached path wins.
+    private var sensingRouter: GlucoseSensingRouter!
+
+    var glucoseDevice: (any GlucoseSensing)? { sensingRouter.current }
+
+    private func subscribeToReadings() {
+        readingsSubscription = glucoseDevice?.readings
+            .sink { [weak self] glucose in self?.storeReadings(glucose) }
+    }
 
     private lazy var simulatorSource = GlucoseSimulatorSource()
 
@@ -74,16 +96,19 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
     private let glucoseStoreAndHeartLock = DispatchSemaphore(value: 1)
 
     var shouldSyncToRemoteService: Bool {
-        guard let cgmManager = cgmManager else {
+        guard let glucoseDevice else {
             return true
         }
-        return cgmManager.shouldSyncToRemoteService
+        return glucoseDevice.uploadsReadings
     }
 
     var shouldSmoothGlucose: Bool = false
 
     init(resolver: Resolver) {
         injectServices(resolver)
+        sensingRouter = GlucoseSensingRouter(paths: [
+            { [weak self] in self?.loopKitSensing }
+        ])
         // init at the start of the app
         cgmGlucoseSourceType = settingsManager.settings.cgm
         cgmGlucosePluginId = settingsManager.settings.cgmPluginIdentifier
@@ -137,13 +162,17 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
         broadcaster.register(SettingsObserver.self, observer: self)
     }
 
-    /// Store new glucose readings from the CGM manager
-    ///
-    /// This function enables plugin CGM managers to send new glucose readings directly
-    /// to the FetchGlucoseManager, bypassing the Combine pipeline. By bypassing the
-    /// Combine pipeline CGM managers can send backfill glucose readings, which come
-    /// right after a new glucose reading, typically.
+    /// A plugin CGM manager gives its readings here, not through the timer.
+    /// A backfill comes this way too, usually right after a new reading.
     func newGlucoseFromCgmManager(newGlucose: [BloodGlucose]) {
+        guard let loopKitSensing else {
+            storeReadings(newGlucose)
+            return
+        }
+        loopKitSensing.report(newGlucose)
+    }
+
+    private func storeReadings(_ newGlucose: [BloodGlucose]) {
         glucoseStoreAndHeartLock.wait()
         let syncDate = glucoseStorage.syncDate()
         Task {
@@ -215,6 +244,7 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
     }
 
     @MainActor func deleteGlucoseSource() async {
+        await glucoseDevice?.delete()
         cgmManager = nil
         glucoseSource = nil
         settingsManager.settings.cgm = cgmDefaultModel.type
@@ -236,12 +266,8 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
         settingsManager.settings.uploadGlucose = cgmM.shouldSyncToRemoteService
     }
 
-    private func updateManagerUnits(_ manager: CGMManagerUI?) {
-        let units = settingsManager.settings.units
-        let managerName = cgmManager.map { "\(type(of: $0))" } ?? "nil"
-        let loopkitUnits: LoopUnit = units == .mgdL ? .milligramsPerDeciliter : .millimolesPerLiter
-        debug(.cgm, "\(managerName) units set to \(loopkitUnits.unitString)")
-        manager?.unitDidChange(to: loopkitUnits)
+    private func updateManagerUnits() {
+        glucoseDevice?.setDisplayUnit(settingsManager.settings.units)
     }
 
     func updateGlucoseSource(cgmGlucoseSourceType: CGMType, cgmGlucosePluginId: String, newManager: CGMManagerUI?) {
@@ -268,7 +294,7 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
             removeCalibrations()
         } else if self.cgmGlucoseSourceType == .plugin, cgmManager == nil, let rawCGMManager = rawCGMManager {
             cgmManager = cgmManagerFromRawValue(rawCGMManager)
-            updateManagerUnits(cgmManager)
+            updateManagerUnits()
 
         } else {
             saveConfigManager()
@@ -294,7 +320,7 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
         }
 
         // Only an active plugin CGM with its own BLE connection can wake the app; otherwise the pump must heartbeat
-        let cgmProvidesHeartbeat = cgmGlucoseSourceType == .plugin && (cgmManager?.providesBLEHeartbeat ?? false)
+        let cgmProvidesHeartbeat = cgmGlucoseSourceType == .plugin && (glucoseDevice?.providesHeartbeat ?? false)
         deviceDataManager.updateCGMHeartbeatCapability(providesBLEHeartbeat: cgmProvidesHeartbeat)
     }
 
@@ -367,7 +393,7 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
         // Push the fresh reading schedule so the pump can align its BLE heartbeat
         deviceDataManager.updatePumpBLEHeartbeat(
             lastCGMReadingDate: filtered.map(\.dateString).max(),
-            expectedCGMReadingInterval: cgmManager?.expectedGlucoseSampleInterval
+            expectedCGMReadingInterval: glucoseDevice?.sampleInterval
         )
 
         deviceDataManager.heartbeat(date: Date())

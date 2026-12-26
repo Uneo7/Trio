@@ -607,15 +607,10 @@ extension Home {
                     (source as? AppGroupSource)?.refreshCGMStatus(at: self.timerDate)
                     let progress: DeviceLifecycleProgress?
                     let displayState: CgmDisplayState?
-                    if let manager {
-                        progress = manager.cgmLifecycleProgress
-                        displayState = manager.cgmStatusHighlight.map {
-                            CgmDisplayState(
-                                localizedMessage: $0.localizedMessage,
-                                imageName: $0.imageName,
-                                status: CgmDisplayStatus.from($0.state)
-                            )
-                        }
+                    if let device = self.fetchGlucoseManager.glucoseDevice {
+                        let sensorState = device.state
+                        progress = sensorState.progress
+                        displayState = sensorState.display
                     } else if let sim = source as? GlucoseSimulatorSource {
                         progress = sim.cgmLifecycleProgress
                         displayState = sim.cgmStatusHighlight.map {
