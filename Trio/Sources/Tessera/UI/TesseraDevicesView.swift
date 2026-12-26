@@ -145,6 +145,9 @@ struct TesseraDevicesView: View {
         offeredSensors = TesseraDeviceRegistry.sensorDescriptors.filter {
             $0.identifier != settings?.cgmPluginIdentifier
         }
+        for descriptor in offeredSensors where artwork[descriptor.identifier] == nil {
+            artwork[descriptor.identifier] = await TesseraDeviceRegistry.artwork(for: descriptor.identifier)
+        }
         guard let service else { return }
         offered = service.offeredPumps
         for descriptor in offered where artwork[descriptor.identifier] == nil {

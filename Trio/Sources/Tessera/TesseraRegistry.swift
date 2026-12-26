@@ -1,3 +1,4 @@
+import AbbyTessera
 import Foundation
 import PumpHostKit
 import TesseraKit
@@ -39,7 +40,7 @@ enum TesseraDeviceRegistry {
 
     static func register(into registry: inout DeviceRegistry) {
         registry.registerPumpKits(host: hostInputs())
-        registry.registerOpenSourceAidSensor(log: { message in
+        registry.registerCgmKits(log: { message in
             guard keepsInTheJournal(message) else { return }
             TesseraPumpService.log(DeviceLogEntry(.debug, message))
         })
@@ -55,6 +56,11 @@ enum TesseraDeviceRegistry {
         debug(.cgm, "tessera: \(descriptors.count) sensor driver(s) in this build")
         return descriptors
     }()
+
+    /// The picture a kit ships for the device stored under `identifier`.
+    static func artwork(for identifier: String) async -> DeviceArtwork? {
+        await make().artwork(for: identifier)
+    }
 
     /// A sensor driver, restored from `state` when there is one. The setup
     /// gives the state of the sensor the app adopts.
