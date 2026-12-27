@@ -3,11 +3,16 @@ import Swinject
 import TesseraKit
 import TesseraUI
 
-/// The page of the attached Tessera pump. Shown where a LoopKit pump would
-/// open its own settings, so a tap from the home header or the pump menu
-/// lands on the device rather than on an empty sheet.
-struct TesseraPumpSheet: View {
+/// The page of an attached Tessera device. Shown where a LoopKit manager
+/// would open its own settings, so a tap from the home header or from a
+/// device menu lands on the device rather than on an empty sheet.
+///
+/// The pump and the sensor draw the same page. Only the service that holds
+/// the device differs, and it comes in as the loader.
+struct TesseraDeviceSheet: View {
     let resolver: Resolver
+    /// The attached device, as the service that owns it states it.
+    let load: () async -> DeviceSettingsModel?
     var onDone: () -> Void = {}
 
     @State private var model: DeviceSettingsModel?
@@ -31,17 +36,37 @@ struct TesseraPumpSheet: View {
                 }
             }
         }
-        .task { await load() }
+        .task {
+            model = await load()
+            loaded = true
+        }
+    }
+}
+
+extension TesseraDeviceSheet {
+    static func pump(resolver: Resolver, onDone: @escaping () -> Void) -> TesseraDeviceSheet {
+        TesseraDeviceSheet(resolver: resolver, load: {
+            guard let service = resolver.resolve(TesseraPumpService.self),
+                  let device = await service.settings else { return nil }
+            return await model(device: device, identifier: service.descriptor?.identifier, artwork: service.artwork)
+        }, onDone: onDone)
     }
 
-    private func load() async {
-        defer { loaded = true }
-        guard let service = resolver.resolve(TesseraPumpService.self),
-              let device = await service.settings else { return }
-        var artwork: DeviceArtwork?
-        if let identifier = await service.descriptor?.identifier {
-            artwork = await service.artwork(for: identifier)
-        }
-        model = DeviceSettingsModel(device: device, artwork: artwork)
+    static func sensor(resolver: Resolver, onDone: @escaping () -> Void) -> TesseraDeviceSheet {
+        TesseraDeviceSheet(resolver: resolver, load: {
+            guard let service = resolver.resolve(TesseraSensorService.self),
+                  let device = await service.settings else { return nil }
+            return await model(device: device, identifier: service.descriptor?.identifier, artwork: service.artwork)
+        }, onDone: onDone)
+    }
+
+    private static func model(
+        device: any DeviceSettings,
+        identifier: String?,
+        artwork: (String) async -> DeviceArtwork?
+    ) async -> DeviceSettingsModel {
+        var picture: DeviceArtwork?
+        if let identifier { picture = await artwork(identifier) }
+        return DeviceSettingsModel(device: device, artwork: picture)
     }
 }

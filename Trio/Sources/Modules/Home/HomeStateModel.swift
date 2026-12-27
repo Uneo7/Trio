@@ -786,10 +786,13 @@ extension Home {
                     // no more type of plugin available - fallback to default
                     cgmCurrent = cgmDefaultModel
                 }
-            // A Tessera sensor belongs to the Tessera page. This header
-            // shows none of it.
             case .tessera:
-                cgmCurrent = cgmDefaultModel
+                cgmCurrent = CGMModel(
+                    id: settingsManager.settings.cgmPluginIdentifier,
+                    type: .tessera,
+                    displayName: CGMType.tessera.displayName,
+                    subtitle: CGMType.tessera.subtitle
+                )
             default:
                 cgmCurrent = CGMModel(
                     id: settingsManager.settings.cgm.id,

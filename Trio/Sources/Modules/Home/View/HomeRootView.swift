@@ -337,7 +337,7 @@ extension Home {
                         setupDelegate: state
                     )
                 } else {
-                    TesseraPumpSheet(resolver: resolver) { state.shouldDisplayPumpSetupSheet = false }
+                    TesseraDeviceSheet.pump(resolver: resolver) { state.shouldDisplayPumpSetupSheet = false }
                 }
             }
             // CGM RELATED
@@ -354,10 +354,10 @@ extension Home {
                         deleteCGM: state.deleteCGM
                     )
                     .environment(settingsSearchHighlight)
-                // A Tessera sensor is set up on the Tessera page. This sheet
-                // never holds one.
                 case .tessera:
-                    EmptyView()
+                    TesseraDeviceSheet.sensor(resolver: resolver) {
+                        state.shouldDisplayCGMSetupSheet = false
+                    }
 
                 case .plugin:
                     if let fetchGlucoseManager = state.fetchGlucoseManager,
