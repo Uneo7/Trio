@@ -94,7 +94,8 @@ final class LoopKitPumpDosing: PumpDosing {
         }
     }
 
-    func syncBasalSchedule(_ entries: [(startOffset: TimeInterval, rate: Decimal)]) async -> DosingOutcome {
+    /// Pump managers take commands on the main thread.
+    @MainActor func syncBasalSchedule(_ entries: [(startOffset: TimeInterval, rate: Decimal)]) async -> DosingOutcome {
         let items = entries.map {
             RepeatingScheduleValue(startTime: $0.startOffset, value: pump.scheduleValue(for: $0.rate))
         }

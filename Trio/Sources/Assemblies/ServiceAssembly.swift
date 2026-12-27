@@ -43,7 +43,6 @@ final class ServiceAssembly: Assembly {
         container.register(TelemetryAttestor.self) { r in TelemetryAttestor(resolver: r) }
             .inObjectScope(.container)
         container.register(LogExport.self) { r in LogExport(resolver: r) }
-            .inObjectScope(.container)
 
         // The TesseraKit device path. It shares Core Data with the LoopKit path, and nothing else.
         container.register(TesseraPumpEventStore.self) { r in

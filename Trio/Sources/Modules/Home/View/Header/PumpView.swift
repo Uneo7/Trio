@@ -36,8 +36,9 @@ struct PumpView: View {
         }
     }
 
-    /// A pump whose first read has not landed keeps its pills, with the unit
-    /// and no figure: an empty header reads as no pump at all.
+    /// A pump that states it carries no battery, as a pod does, shows no
+    /// battery pill. One that has not read its reservoir shows no reservoir
+    /// pill. The figure stands in only where the pill is drawn.
     private static let noFigure = "--"
 
     private var reservoirText: String {
@@ -100,7 +101,7 @@ struct PumpView: View {
                     }
                     .frame(alignment: .top)
                 }
-                if !name.isEmpty {
+                if reservoir != nil {
                     HStack {
                         Image(systemName: "cross.vial.fill")
                             .font(.callout)
@@ -122,7 +123,7 @@ struct PumpView: View {
                     .accessibilityValue(Text(reservoirAccessibilityValue))
                 }
 
-                if !name.isEmpty {
+                if batteryPercent != nil {
                     HStack {
                         Image(systemName: "battery.100")
                             .font(.callout)
