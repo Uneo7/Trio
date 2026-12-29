@@ -607,10 +607,17 @@ extension Home {
                     (source as? AppGroupSource)?.refreshCGMStatus(at: self.timerDate)
                     let progress: DeviceLifecycleProgress?
                     let displayState: CgmDisplayState?
+                    // A device that gives its own dates is the only one that
+                    // knows them. The manager table below serves the LoopKit
+                    // drivers, which have no entry for it.
+                    var deviceExpiresAt: Date?
+                    var deviceWarmupEndsAt: Date?
                     if let device = self.fetchGlucoseManager.glucoseDevice {
                         let sensorState = device.state
                         progress = sensorState.progress
                         displayState = sensorState.display
+                        deviceExpiresAt = sensorState.expiresAt
+                        deviceWarmupEndsAt = sensorState.warmupEndsAt
                     } else if let sim = source as? GlucoseSimulatorSource {
                         progress = sim.cgmLifecycleProgress
                         displayState = sim.cgmStatusHighlight.map {
@@ -626,11 +633,12 @@ extension Home {
                     }
                     self.cgmProgressHighlight = progress
                     self.cgmDisplayState = displayState
-                    self.cgmSensorExpiresAt = Self.resolveSensorExpiresAt(
+                    self.cgmSensorExpiresAt = deviceExpiresAt ?? Self.resolveSensorExpiresAt(
                         manager: manager,
                         glucoseSource: source
                     )
-                    self.cgmWarmupEndsAt = Self.resolveWarmupEndsAt(manager: manager, glucoseSource: source)
+                    self.cgmWarmupEndsAt = deviceWarmupEndsAt
+                        ?? Self.resolveWarmupEndsAt(manager: manager, glucoseSource: source)
                 }
             }
             timer.resume()

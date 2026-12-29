@@ -8,6 +8,11 @@ struct GlucoseSensorState {
     var display: CgmDisplayState?
     /// How far the sensor is through its life.
     var progress: (any DeviceLifecycleProgress)?
+    /// The moment the sensor ends. The home screen counts down to it and
+    /// draws the arc against it.
+    var expiresAt: Date?
+    /// The moment the warm-up ends, while one runs.
+    var warmupEndsAt: Date?
 }
 
 /// One attached glucose sensor, whichever stack drives it.

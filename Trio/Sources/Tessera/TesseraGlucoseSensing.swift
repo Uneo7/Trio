@@ -46,6 +46,7 @@ final class TesseraGlucoseSensing: GlucoseSensing, @unchecked Sendable {
 
     private let lock = NSLock()
     private var _attached: TesseraSensorService.Attachment?
+    private var _sensorInfo: SensorInfo?
 
     /// What the service last reported about the sensor it runs. Written on
     /// the service's actor and read wherever the app asks.
@@ -56,14 +57,26 @@ final class TesseraGlucoseSensing: GlucoseSensing, @unchecked Sendable {
     }
 
     func setAttachment(_ attachment: TesseraSensorService.Attachment?) {
-        lock.withLock { _attached = attachment }
+        lock.withLock {
+            _attached = attachment
+            guard attachment == nil else { return }
+            _sensorInfo = nil
+        }
     }
+
+    /// What the sensor last said about itself. The driver reports it, and
+    /// the home screen reads it on its own clock.
+    func setSensorInfo(_ info: SensorInfo?) {
+        lock.withLock { _sensorInfo = info }
+    }
+
+    var sensorInfo: SensorInfo? { lock.withLock { _sensorInfo } }
 
     var isAttached: Bool { attached != nil }
 
     var readings: AnyPublisher<[BloodGlucose], Never> { subject.eraseToAnyPublisher() }
 
-    var state: GlucoseSensorState { GlucoseSensorState(display: nil, progress: nil) }
+    var state: GlucoseSensorState { TesseraSensorDisplay.state(of: sensorInfo, at: Date()) }
 
     var sampleInterval: TimeInterval { attached?.sampleInterval ?? 300 }
 

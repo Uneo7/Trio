@@ -307934,6 +307934,10 @@
         }
       }
     },
+    "Sensor ended" : {
+      "comment" : "Shown on the home screen when a CGM sensor gives no more readings.",
+      "extractionState" : "manual"
+    },
     "Sensor Ending Soon" : {
       "comment" : "Sensor Ending Soon",
       "extractionState" : "manual",
@@ -309548,6 +309552,14 @@
         }
       }
     },
+    "Sensor paused" : {
+      "comment" : "Shown on the home screen when a CGM sensor pauses and recovers by itself.",
+      "extractionState" : "manual"
+    },
+    "Sensor not started" : {
+      "comment" : "Shown on the home screen when a CGM sensor was never started.",
+      "extractionState" : "manual"
+    },
     "Sensor Serial" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -309821,6 +309833,10 @@
           }
         }
       }
+    },
+    "Sensor stopped" : {
+      "comment" : "Shown on the home screen when a CGM sensor was stopped.",
+      "extractionState" : "manual"
     },
     "Sensor Type" : {
       "extractionState" : "manual",
