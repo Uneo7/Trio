@@ -123,6 +123,12 @@ final class ServiceAssembly: Assembly {
                 onAttachmentChange: { attachment in
                     sensing()?.setAttachment(attachment)
                     r.resolve(FetchGlucoseManager.self)?.rebindGlucoseDevice()
+                },
+                // The sensor speaks about itself far more often than it is
+                // attached, and the home screen reads this on its own
+                // clock. Nothing is rebound here.
+                onSensorChange: { info in
+                    sensing()?.setSensorInfo(info)
                 }
             )
         }.inObjectScope(.container)

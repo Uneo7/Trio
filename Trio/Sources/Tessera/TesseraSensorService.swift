@@ -1,5 +1,7 @@
 import Foundation
+import PumpHostKit
 import TesseraKit
+import TesseraTrio
 
 /// Owns the attached sensor: its driver, the task that reads its events, and
 /// what the app shows about it. Nothing here knows a sensor family.
@@ -18,6 +20,7 @@ actor TesseraSensorService {
     private let loop: any LoopTriggering
     private let alerts: any DeviceAlertPresenting
     private let onAttachmentChange: @Sendable(Attachment?) -> Void
+    private let onSensorChange: @Sendable(SensorInfo?) -> Void
 
     private var driver: (any CGMDriver)?
     private var ingestor: GlucoseIngestor?
@@ -28,7 +31,8 @@ actor TesseraSensorService {
         store: any GlucoseStoring,
         loop: any LoopTriggering,
         alerts: any DeviceAlertPresenting,
-        onAttachmentChange: @escaping @Sendable(Attachment?) -> Void = { _ in }
+        onAttachmentChange: @escaping @Sendable(Attachment?) -> Void = { _ in },
+        onSensorChange: @escaping @Sendable(SensorInfo?) -> Void = { _ in }
     ) {
         self.registry = registry
         self.deviceState = deviceState
@@ -36,6 +40,7 @@ actor TesseraSensorService {
         self.loop = loop
         self.alerts = alerts
         self.onAttachmentChange = onAttachmentChange
+        self.onSensorChange = onSensorChange
     }
 
     /// The sensors this build can set up.
@@ -81,6 +86,19 @@ actor TesseraSensorService {
         await ingestor?.refresh()
     }
 
+    /// Stops reading the attached sensor and leaves what the app stored
+    /// about it in place.
+    ///
+    /// A setup needs the radio to itself. A driver left running answers the
+    /// sensor it knows while another one pairs, and the two write the same
+    /// stored state. `restore` brings this one back when the setup ends
+    /// with nothing attached.
+    func releaseForSetup() async {
+        guard driver != nil else { return }
+        info(.cgm, "tessera sensor: the sensor stops so a setup has the radio")
+        await stop()
+    }
+
     /// The app drops the sensor. The driver releases what it holds and the
     /// stored state goes.
     func detach() async {
@@ -88,6 +106,23 @@ actor TesseraSensorService {
         await stop()
         await deviceState.clear(kind: .cgm)
         info(.cgm, "tessera sensor: the sensor is dropped")
+    }
+
+    /// Drops what the setups that never reached a sensor left behind.
+    ///
+    /// Each one stores an identity under a namespace of its own, and they
+    /// grow with every attempt. A namespace that holds a session or a
+    /// sensor record is the only way back to a sensor paired under it, and
+    /// is never dropped: that is how a sensor the app lost was recovered.
+    private func forgetAbandonedIdentities(keeping namespace: String?) {
+        #if canImport(Security)
+            let dropped = KeychainStore.forgetAbandonedNamespaces(
+                prefix: "cgm.",
+                keeping: namespace.map { [$0] } ?? []
+            )
+            guard dropped > 0 else { return }
+            info(.cgm, "tessera sensor: \(dropped) identity(ies) of a setup that reached no sensor are dropped")
+        #endif
     }
 
     private func start(_ made: any CGMDriver) async {
@@ -99,7 +134,8 @@ actor TesseraSensorService {
             loop: loop,
             alerts: alerts,
             deviceState: deviceState,
-            diagnostics: { TesseraPumpService.log($0) }
+            diagnostics: { TesseraPumpService.log($0) },
+            onSensorChange: onSensorChange
         )
         self.ingestor = ingestor
         // Before the stream opens: the host can push a reading the moment
@@ -112,6 +148,8 @@ actor TesseraSensorService {
             sampleInterval: made.expectedSampleInterval,
             providesHeartbeat: made.providesHeartbeat
         ))
+        let stored = await deviceState.load(kind: .cgm)?.state
+        forgetAbandonedIdentities(keeping: TesseraCgmState(decoding: stored)?.storageNamespace)
         await ingestor.start()
         info(
             .cgm,
@@ -128,6 +166,7 @@ actor TesseraSensorService {
         await ingestor?.stop()
         ingestor = nil
         driver = nil
+        onSensorChange(nil)
         onAttachmentChange(nil)
     }
 }
